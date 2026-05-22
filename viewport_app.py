@@ -7,6 +7,7 @@ import numpy as np
 from PySide6.QtWidgets import *
 from PySide6.QtCore import *
 from PySide6.QtGui import *
+from PIL import Image
 
 import entidad
 from geometria import *
@@ -116,6 +117,8 @@ class Viewport(QWindow):
             for entidad in self.escena:
             # 1. Recuperamos el nombre del modelo y su posición de la entidad actual
                 nombre_geo = entidad.nombre_geo
+                textura = self.modelos[nombre_geo]["textura_albedo"]
+                textura.use(location = 0)
 
                 if nombre_geo not in self.modelos or self.modelos[nombre_geo] is None:
                     continue
@@ -125,8 +128,8 @@ class Viewport(QWindow):
 
                 #entidad["ultima_m_model"] = m_model
                 self.programa['u_model'].write(m_model)
-                self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
-
+                #self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
+                self.programa['u_textura'] = 0
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
                 vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
                 vao_a_dibujar.render(mode=moderngl.TRIANGLES)
@@ -264,7 +267,10 @@ class Viewport(QWindow):
                     intersector = RayMeshIntersector(malla)
 
                     # 1. Juntamos las posiciones y las normales de los vértices únicos
-                    datos_vram = np.hstack((malla.vertices, malla.vertex_normals)).astype('f4')
+                    if malla.visual.uv is not None:
+                        datos_vram = np.hstack((malla.vertices, malla.vertex_normals,malla.visual.uv)).astype('f4')
+                    else:
+                        datos_vram = np.hstack((malla.vertices, malla.vertex_normals)).astype('f4')
                     vbo = self.ctx.buffer(datos_vram.tobytes())
 
                     # 2. CRÍTICO: Extraemos los índices de las caras (los triángulos)
@@ -276,12 +282,14 @@ class Viewport(QWindow):
                     # 3. Creamos el VAO pasándole el 'index_buffer' al final
                     vao = self.ctx.vertex_array(
                         self.programa,
-                        [(vbo, '3f 3f', 'in_position', 'in_normal')],
+                        [(vbo, '3f 3f 2f', 'in_position', 'in_normal','in_uv')],
                         index_buffer=ibo  # <-- Esto le dice a la GPU cómo unir los puntos
                     )
+                    textura = self.cargar_texturas("data/textura.png")
                     self.modelos[nombre_objeto] = {"vao": vao,
                                                    "intersector": intersector,
-                                                   "malla": malla}
+                                                   "malla": malla,
+                                                   "textura_albedo":textura}
                     nueva_entidad = Entidad(nombre_objeto,nombre_unico)
 
                     print(f"Modelo '{ruta_archivo}' cargado e indexado con éxito.")
@@ -313,3 +321,17 @@ class Viewport(QWindow):
         direccion_mundo= pyrr.matrix44.apply_to_vector(m_inversa_vista, punto_ojo)
 
         return self.posicion_camara, direccion_mundo[:3]
+
+    def cargar_texturas (self,ruta_archivo):
+        imagen = Image.open(ruta_archivo).transpose(Image.FLIP_TOP_BOTTOM)
+        imagen = imagen.convert('RGBA')
+
+        textura = self.ctx.texture(
+            size = imagen.size,
+            components = 4,
+            data = imagen.tobytes()
+        )
+
+        textura.build_mipmaps()
+        textura.filter = (moderngl.LINEAR_MIPMAP_LINEAR,moderngl.LINEAR)
+        return textura

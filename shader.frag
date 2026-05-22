@@ -1,12 +1,14 @@
 #version 330 core
 in vec3 v_normal;
 in vec3 v_pos_mundo;
+in vec2 v_uv;
 
 
 out vec4 f_color;
 
 uniform vec3 u_pos_camara;
-uniform vec3 u_color;
+//uniform vec3 u_color;
+uniform sampler2D u_textura;
 
 
 
@@ -28,14 +30,14 @@ void main(){
     float specular = pow (factor_especular,32.0);
 
     //Calculo rim
-    float rim = 1.0 - max(dot(normal,dir_vista),0.0);
-    rim = smoothstep(0.5,1.0,rim);
-    vec3 borde_color = vec3(1.0,1.0,1.0);
+    //float rim = 1.0 - max(dot(normal,dir_vista),0.0);
+    //rim = smoothstep(0.5,1.0,rim);
+    //vec3 borde_color = vec3(1.0,1.0,1.0);
 
-    vec3 color_final_1 = mix(u_color,borde_color,rim);
+    //vec3 color_final_1 = mix(u_color,borde_color,rim);
     vec3 color_luz = vec3(1.0,1.0,1.0);
-
-    vec3 color_final = (color_final_1*(diffuse+ ambient)) + (color_luz * specular);
+    vec4 color_textura = texture(u_textura,v_uv);
+    vec3 color_final = (vec3(color_textura)*(diffuse+ ambient)) + (color_luz * specular);
 
 
 
