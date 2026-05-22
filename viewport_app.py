@@ -1,0 +1,315 @@
+import moderngl
+import sys
+import pyrr
+import math
+import trimesh
+import numpy as np
+from PySide6.QtWidgets import *
+from PySide6.QtCore import *
+from PySide6.QtGui import *
+
+import entidad
+from geometria import *
+from trimesh.ray.ray_pyembree import RayMeshIntersector
+from PySide6.QtCore import Signal,Slot
+from entidad import Entidad
+
+try:
+    with open("shader.vert", "r", encoding="utf-8") as f:
+        VERTEX_SHADER = f.read()
+
+    with open("shader.frag", "r", encoding="utf-8") as f:
+        FRAGMENT_SHADER = f.read()
+except FileNotFoundError as e:
+    print(f"Error: No se encontró el archivo del shader -> {e}")
+    sys.exit(1)
+
+class Viewport(QWindow):
+    objeto_seleccionado_signal = Signal(str)
+    def __init__(self):
+        super().__init__()
+        self.ctx = None
+        self.inicializado = False
+        self.click_izquierdo = False
+        self.click_central = False
+        self.ultima_pos_raton = None
+
+
+
+        self.radio = 10.0  # Distancia fija de separación entre el ojo y el centro del mundo
+        self.azimut = 0.5  # Ángulo de rotación horizontal sobre el plano XZ
+        self.elevacion = 0.5  # Ángulo de elevación vertical respecto al plano horizontal
+
+        self.escena = [ ]
+        self.modelos = {}
+
+        self.camara_target = np.array([0.0, 0.0, 0.0],dtype='f4')
+
+
+        formato = QSurfaceFormat()
+        formato.setVersion(3,3)
+        formato.setProfile(QSurfaceFormat.CoreProfile)
+
+        self.setSurfaceType(QWindow.OpenGLSurface)
+        self.setFormat(formato)
+
+        self.contexto_gl = QOpenGLContext(self)
+        self.contexto_gl.setFormat(formato)
+        self.contexto_gl.create()
+
+    def exposeEvent(self, event):
+        if self.isExposed() and not self.inicializado:
+            self.init_graphics()
+
+    def init_graphics(self):
+
+        self.contexto_gl.makeCurrent(self)
+        self.ctx = moderngl.create_context()
+
+        self.ctx.enable(moderngl.DEPTH_TEST)
+
+        #Inicializar archivos de Shaders
+        self.programa = self.ctx.program(vertex_shader=VERTEX_SHADER,fragment_shader=FRAGMENT_SHADER)
+
+
+
+
+        self.inicializado = True
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.render_frame)
+        self.timer.start(16)
+
+    def render_frame(self):
+        if not self.inicializado or not self.isExposed():return
+        self.contexto_gl.makeCurrent(self)
+
+        ancho = int(self.width() * self.devicePixelRatio())
+        alto = int(self.height() * self.devicePixelRatio())
+        self.ctx.viewport = (0, 0, ancho, alto)
+
+        self.ctx.clear(0.1,0.1,0.1)
+
+        #matriz de proyeccion
+        self.m_projection = pyrr.matrix44.create_perspective_projection(45,ancho/alto,1.0,100.0).astype('f4')
+        # COORDENADAS ESFÉRICAS A CARTESIANAS: Posicionamiento trigonométrico de la cámara orbital
+        cam_x = self.radio * math.cos(self.elevacion) * math.sin(self.azimut)
+        cam_y = self.radio * math.sin(self.elevacion)
+        cam_z = self.radio * math.cos(self.elevacion) * math.cos(self.azimut)
+
+
+        #matriz vista
+        self.posicion_camara = np.array([cam_x, cam_y, cam_z],dtype='f4')+self.camara_target
+
+        vector_arriba = [0.0, 1.0, 0.0]
+
+        vector_up = np.array([0.0, 1.0, 0.0], dtype='f4')
+
+        self.m_view = pyrr.matrix44.create_look_at(self.posicion_camara,self.camara_target,vector_up).astype('f4')
+
+
+        self.programa['u_view'].write(self.m_view)
+        self.programa['u_projection'].write(self.m_projection)
+
+        self.programa['u_pos_camara'].value = self.posicion_camara
+        if not self.escena == []:
+            for entidad in self.escena:
+            # 1. Recuperamos el nombre del modelo y su posición de la entidad actual
+                nombre_geo = entidad.nombre_geo
+
+                if nombre_geo not in self.modelos or self.modelos[nombre_geo] is None:
+                    continue
+                # 2. Calculamos su matriz de transformación
+                m_model = entidad.actualizar_matriz()
+
+
+                #entidad["ultima_m_model"] = m_model
+                self.programa['u_model'].write(m_model)
+                self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
+
+                # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
+                vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
+                vao_a_dibujar.render(mode=moderngl.TRIANGLES)
+
+
+
+        self.contexto_gl.swapBuffers(self)
+
+    def mousePressEvent(self, event:QMouseEvent):
+        # MODO 1: Shift + Clic Izquierdo Sostenido -> Activamos rotación orbital de la escena
+        if event.button() == Qt.LeftButton and (event.modifiers() & Qt.ShiftModifier):
+            self.click_izquierdo = True
+            self.ultima_pos_raton = event.position()
+        elif event.button() == Qt.MiddleButton:
+            self.click_central = True
+            self.ultima_pos_raton = event.position()
+
+        elif event.button() == Qt.LeftButton:
+
+            origen, direccion = self.obtener_rayo_desde_click(event.position().x(),event.position().y())
+
+            mejor_distancia =float('inf')
+            objeto_seleccionado = None
+
+            for entidad in self.escena:
+                m_inv_model = pyrr.matrix44.inverse(entidad.ultima_m_model)
+                origen_local = pyrr.matrix44.apply_to_vector(m_inv_model, np.append(origen, 1.0))[:3]
+                direccion_local = pyrr.matrix44.apply_to_vector(m_inv_model, np.append(direccion, 0.0))[:3]
+
+                intersector = self.modelos[entidad.nombre_geo]["intersector"]
+
+                interscciones, indices_index, indices_trianfugulos = intersector.intersects_location(
+                [origen_local],
+                [direccion_local]
+                )
+
+                if len(interscciones) > 0:
+
+                    distancia =np.linalg.norm(interscciones[0]-origen)
+                    if distancia < mejor_distancia:
+                        mejor_distancia = distancia
+                        objeto_seleccionado = entidad
+
+            if objeto_seleccionado:
+                print(f"Has seleccionado: {objeto_seleccionado.nombre}")
+                nombre = objeto_seleccionado.nombre
+                self.objeto_seleccionado_signal.emit(nombre)
+
+
+
+
+    def mouseMoveEvent(self, event:QMouseEvent):
+
+
+            if self.ultima_pos_raton is None:
+                return
+
+            pos_actual = event.position()
+            dx = pos_actual.x() - self.ultima_pos_raton.x()
+            dy = pos_actual.y() - self.ultima_pos_raton.y()
+            dz = pos_actual.x() - self.ultima_pos_raton.x()
+            self.ultima_pos_raton = pos_actual
+
+            # INTERSECCIÓN 1: Rotación (Clic izquierdo)
+            if self.click_izquierdo and (event.modifiers() & Qt.ShiftModifier) and self.inicializado:
+                self.azimut -= dx * 0.005
+                self.elevacion += dy * 0.005
+                self.elevacion = max(-89.0, min(self.elevacion, 89.0))
+                self.requestUpdate()
+
+            # INTERSECCIÓN 2: Paneo / Moverse en X, Y, Z (Clic central)
+            elif self.click_central and self.inicializado:
+                right = np.array([self.m_view[0][0], self.m_view[1][0], self.m_view[2][0]], dtype='f4')
+                up = np.array([self.m_view[0][1], self.m_view[1][1], self.m_view[2][1]], dtype='f4')
+
+                # 2. Normalizamos los vectores por seguridad
+                right /= np.linalg.norm(right)
+                up /= np.linalg.norm(up)
+
+                # 3. Sensibilidad ajustada a la distancia (radio)
+                # A mayor radio (cámara lejos), el desplazamiento debe ser mayor para mantener la proporción
+                sensibilidad = 0.01 * (self.radio * 0.1)
+
+                # 4. Cálculo del movimiento:
+                # Aquí está el truco: NO calculamos ángulos, solo proyectamos el movimiento
+                # del ratón sobre los ejes de la cámara en el mundo.
+                desplazamiento = (right * (-dx * sensibilidad)) + (up * (dy * sensibilidad))
+
+                # 5. Aplicar
+                self.camara_target += desplazamiento
+
+                # IMPORTANTE: Al cambiar el target, la cámara NO necesita moverse,
+                # ella sola se reorientará en el siguiente render_frame porque
+                # self.m_view usará el nuevo self.camara_target.
+                self.requestUpdate()
+    def mouseReleaseEvent(self, event:QMouseEvent):
+
+        if event.button() == Qt.LeftButton and (event.modifiers() & Qt.ShiftModifier):
+            self.click_izquierdo = False
+        elif event.button() == Qt.MiddleButton:
+            self.click_central = False
+
+    def wheelEvent(self, event:QWheelEvent):
+        grados_scroll = event.angleDelta().y()
+
+        paso_zoom = 0.5
+
+        if grados_scroll > 0:
+            self.radio -= paso_zoom
+        else:
+            self.radio += paso_zoom
+
+        self.radio = max(1.0, min(self.radio, 50))
+
+        self.requestUpdate()
+
+
+    def crear_objeto_3d(self, fig):
+        vbo = self.ctx.buffer(fig.tobytes())
+        vao = self.ctx.vertex_array(
+            self.programa,
+            [(vbo,'3f 3f','in_position','in_normal')]
+        )
+        return vao
+
+    def cargar_modelo_obj(self,ruta_archivo,nombre_objeto,nombre_unico):
+
+            """
+            Carga cualquier OBJ de forma limpia usando trimesh sin fallos de contenedor.
+            """
+            try:
+                if nombre_objeto not in self.modelos:
+                    malla = trimesh.load(ruta_archivo, force='mesh')
+
+                    intersector = RayMeshIntersector(malla)
+
+                    # 1. Juntamos las posiciones y las normales de los vértices únicos
+                    datos_vram = np.hstack((malla.vertices, malla.vertex_normals)).astype('f4')
+                    vbo = self.ctx.buffer(datos_vram.tobytes())
+
+                    # 2. CRÍTICO: Extraemos los índices de las caras (los triángulos)
+                    # ModernGL necesita que los índices sean enteros de 32 bits sin signo ('i4')
+                    indices_caras = malla.faces.astype('i4')
+                    ibo = self.ctx.buffer(indices_caras.tobytes())
+
+
+                    # 3. Creamos el VAO pasándole el 'index_buffer' al final
+                    vao = self.ctx.vertex_array(
+                        self.programa,
+                        [(vbo, '3f 3f', 'in_position', 'in_normal')],
+                        index_buffer=ibo  # <-- Esto le dice a la GPU cómo unir los puntos
+                    )
+                    self.modelos[nombre_objeto] = {"vao": vao,
+                                                   "intersector": intersector,
+                                                   "malla": malla}
+                    nueva_entidad = Entidad(nombre_objeto,nombre_unico)
+
+                    print(f"Modelo '{ruta_archivo}' cargado e indexado con éxito.")
+                    return nueva_entidad
+                else:
+                    nueva_entidad = Entidad(nombre_objeto,nombre_unico)
+                    return nueva_entidad
+            except Exception as e:
+                print(f"Error al cargar con trimesh: {e}")
+                sys.exit(1)
+
+    def obtener_rayo_desde_click(self,x,y):
+
+        ancho = self.width()
+        alto = self.height()
+
+        x_ndc = (2.0*x)/ancho -1.0
+        y_ndc = 1.0 - (2.0*y)/alto
+
+        punto_ndc = np.array([x_ndc, y_ndc,-1.0,1.0],dtype='f4')
+
+        m_inversa_proy = pyrr.matrix44.inverse(self.m_projection)
+        m_inversa_vista = pyrr.matrix44.inverse(self.m_view)
+
+        punto_ojo = pyrr.matrix44.apply_to_vector(m_inversa_proy, punto_ndc)
+        punto_ojo[2] = -1.0
+        punto_ojo[3] = 0.0
+
+        direccion_mundo= pyrr.matrix44.apply_to_vector(m_inversa_vista, punto_ojo)
+
+        return self.posicion_camara, direccion_mundo[:3]
