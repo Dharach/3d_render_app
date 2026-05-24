@@ -5,7 +5,10 @@ import moderngl
 class Entidad:
     def __init__(self,nombre_geo,nombre):
         self.nombre_geo = nombre_geo
+        self.ruta = None
         self.nombre = nombre
+        self.material = None
+        self.tiene_material = False
 
         self.ultima_m_model = pyrr.matrix44.create_identity(dtype='f4')
         self.posicion = np.array([0.0,0.0,0.0],dtype='f4')

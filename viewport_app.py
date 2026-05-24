@@ -3,17 +3,20 @@ import sys
 import pyrr
 import math
 import trimesh
+import os
+
 import numpy as np
 from PySide6.QtWidgets import *
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PIL import Image
 
-import entidad
+
 from geometria import *
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 from PySide6.QtCore import Signal,Slot
 from entidad import Entidad
+from Material import Material
 
 try:
     with open("shader.vert", "r", encoding="utf-8") as f:
@@ -34,6 +37,8 @@ class Viewport(QWindow):
         self.click_izquierdo = False
         self.click_central = False
         self.ultima_pos_raton = None
+        self.material_activo = None
+        self.objeto_activo = None
 
 
 
@@ -43,6 +48,7 @@ class Viewport(QWindow):
 
         self.escena = [ ]
         self.modelos = {}
+        self.materiales = {}
 
         self.camara_target = np.array([0.0, 0.0, 0.0],dtype='f4')
 
@@ -117,8 +123,21 @@ class Viewport(QWindow):
             for entidad in self.escena:
             # 1. Recuperamos el nombre del modelo y su posición de la entidad actual
                 nombre_geo = entidad.nombre_geo
-                textura = self.modelos[nombre_geo]["textura_albedo"]
-                textura.use(location = 0)
+
+                try:
+                    if entidad.tiene_material:
+                        material = self.materiales[entidad.material]
+                        if material.tiene_albedo:
+                            textura = material.albedo
+                            textura.use(location = 0)
+                            self.programa["u_tiene_albedo"] = 1 if material.tiene_albedo else 0
+                        else:
+                            self.programa["u_color_material"].write(material.color)
+                            self.programa["u_tiene_albedo"]= 1 if material.tiene_albedo else 0
+
+
+                except:
+                    print("No hay textura cargada")
 
                 if nombre_geo not in self.modelos or self.modelos[nombre_geo] is None:
                     continue
@@ -128,8 +147,10 @@ class Viewport(QWindow):
 
                 #entidad["ultima_m_model"] = m_model
                 self.programa['u_model'].write(m_model)
-                #self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
+                self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
                 self.programa['u_textura'] = 0
+
+                self.programa['u_tiene_material'] = 1 if entidad.tiene_material else 0
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
                 vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
                 vao_a_dibujar.render(mode=moderngl.TRIANGLES)
@@ -285,11 +306,10 @@ class Viewport(QWindow):
                         [(vbo, '3f 3f 2f', 'in_position', 'in_normal','in_uv')],
                         index_buffer=ibo  # <-- Esto le dice a la GPU cómo unir los puntos
                     )
-                    textura = self.cargar_texturas("data/textura.png")
+
                     self.modelos[nombre_objeto] = {"vao": vao,
                                                    "intersector": intersector,
-                                                   "malla": malla,
-                                                   "textura_albedo":textura}
+                                                   "malla": malla}
                     nueva_entidad = Entidad(nombre_objeto,nombre_unico)
 
                     print(f"Modelo '{ruta_archivo}' cargado e indexado con éxito.")
@@ -335,3 +355,72 @@ class Viewport(QWindow):
         textura.build_mipmaps()
         textura.filter = (moderngl.LINEAR_MIPMAP_LINEAR,moderngl.LINEAR)
         return textura
+
+    def carga_material (self,nombre_material):
+
+        nuevo_material = Material(nombre_material)
+        return nuevo_material
+
+    def asignar_material_a_objeto_activo(self,nombre):
+
+        self.objeto_activo.material = nombre
+        self.objeto_activo.tiene_material = True
+        print(f"Material {nombre} asignado a {self.objeto_activo.nombre}")
+        print(f"{self.objeto_activo.nombre} tiene asignado {self.objeto_activo.material}")
+
+    def obtener_datos_materiales(self):
+        datos = {}
+        for nombre, mat in self.materiales.items():
+            datos[nombre]={
+                "albedo_path":mat.ruta_albedo,
+                "color":mat.color.tolist(),
+            }
+        return datos
+
+    def obtener_datos_escena(self):
+
+        return [{
+            "nombre":e.nombre,
+            "nombre_geo": e.nombre_geo,
+            "posicion": e.posicion.tolist(),
+            "rotacion": e.rotacion.tolist(),
+            "escala": e.escala.tolist(),
+            "material":e.material,
+            "ruta":e.ruta
+        }for e in self.escena]
+
+    def cargar_escena_desde_datos (self,data):
+        self.escena = []
+        self.materiales = {}
+        if 'materiales' in data.keys():
+            for nombre, info in data["materiales"].items():
+                nuevo_mat = Material(nombre)
+                nuevo_mat.color = np.array(info["color"],dtype='f4')
+
+                ruta = info.get("albedo_path")
+                print(ruta)
+                if ruta and os.path.exists(ruta):
+                    print("Ejecutando ruta")
+                    nuevo_mat.albedo = self.cargar_texturas(ruta)
+                    nuevo_mat.ruta_albedo = ruta
+                    nuevo_mat.tiene_albedo = True
+
+                self.materiales[nombre] = nuevo_mat
+
+        for e_data in data["escena"]:
+
+            ruta_geo = e_data.get("ruta")
+
+            entidad_temp = self.cargar_modelo_obj(ruta_geo,e_data["nombre_geo"],e_data["nombre"])
+            entidad_temp.posicion = np.array(e_data["posicion"], dtype="f4")
+            if e_data["material"] is None :
+                print("no hay material")
+                entidad_temp.tiene_material = False
+            else:
+                entidad_temp.material = e_data["material"]
+                entidad_temp.tiene_material = True
+            entidad_temp.escala =np.array(e_data["escala"],dtype='f4')
+
+            entidad_temp.rotacion = np.array(e_data["rotacion"],dtype='f4')
+            entidad_temp.ruta = ruta_geo
+            self.escena.append(entidad_temp)

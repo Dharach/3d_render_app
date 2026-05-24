@@ -1,4 +1,5 @@
 import os
+import numpy as np
 
 from PySide6 import QtCore
 from PySide6.QtCore import *
@@ -122,6 +123,8 @@ class PanelInspector(QWidget):
         self.grupo_transform = grupo_transform
 
 
+
+
         # Conexiones de señales
         self.cargar_btn.clicked.connect(self.abrir_explorador)
         self.btn_limpiar.clicked.connect(self.limpiar_viewport)
@@ -169,7 +172,7 @@ class PanelInspector(QWidget):
             print(f"Cargado en VRAM con el ID: {nombre_unico}")
 
             nuevo_elemento_dic = self.ventana_3D.cargar_modelo_obj(ruta_archivo,nombre_objeto,nombre_unico)
-
+            nuevo_elemento_dic.ruta = ruta_archivo
 
             nuevo_elemento_escena = nuevo_elemento_dic
             self.ventana_3D.escena.append(nuevo_elemento_escena)
@@ -185,6 +188,7 @@ class PanelInspector(QWidget):
         self.grupo_transform.setEnabled(True)
 
         objeto_activo = self.ventana_3D.escena[fila_seleccionada]
+        self.ventana_3D.objeto_activo = objeto_activo
         rot = objeto_activo.rotacion
 
         self.spin_rot_x.blockSignals(True)
@@ -255,6 +259,7 @@ class PanelInspector(QWidget):
 
         item_eliminado = self.lista_objetos.takeItem(fila_activa)
         del item_eliminado
+        self.ventana_3D.objeto_activo = None
 
     def actualizar_transformacion_objeto(self):
 
@@ -278,7 +283,7 @@ class PanelInspector(QWidget):
         esc_y = self.spin_esc_y.value()
         esc_z = self.spin_esc_z.value()
 
-        objeto_activo.rotacion = [rot_x, rot_y, rot_z]
-        objeto_activo.posicion = [trans_x, trans_y, trans_z]
-        objeto_activo.escala = [esc_x, esc_y, esc_z]
+        objeto_activo.rotacion = np.array([rot_x, rot_y, rot_z],dtype='f4')
+        objeto_activo.posicion = np.array( [trans_x, trans_y, trans_z],dtype='f4')
+        objeto_activo.escala = np.array([esc_x, esc_y, esc_z],dtype='f4')
 

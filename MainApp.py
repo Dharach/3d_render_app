@@ -1,7 +1,10 @@
+import json
 from PySide6.QtCore import Qt
+from trimesh.path.polygons import identifier
 
 from viewport_app import Viewport
 from PanelInspector import PanelInspector
+from PanelMaterials import PanelMaterials
 from PySide6.QtWidgets import *
 from PySide6.QtCore import Signal, Slot
 
@@ -10,22 +13,105 @@ class MainApp(QMainWindow):
         super().__init__()
         self.ventana_3D = Viewport()
         self.setWindowTitle("Visor 3D")
-        self.resize(800, 600)
+        self.resize(1000,700)
 
         #Widgets
         widget_central = QWidget()
         self.setCentralWidget(widget_central)
-        layout_horizontal = QHBoxLayout(widget_central)
-        layout_horizontal.setContentsMargins(10, 10, 10, 10)
-        layout_horizontal.setSpacing(10)
 
         self.panel_inspector = PanelInspector(self.ventana_3D)
-        layout_horizontal.addWidget(self.panel_inspector, stretch=1)
+
 
         self.contenedor_3D = QWidget.createWindowContainer(self.ventana_3D)
-        layout_horizontal.addWidget(self.contenedor_3D,stretch=3)
+
+
+        self.panel_materials = PanelMaterials(self.ventana_3D)
+
+        splitter_princial = QSplitter(Qt.Horizontal)
+
+        splitter_princial.addWidget(self.panel_inspector)
+        splitter_princial.addWidget(self.contenedor_3D)
+        splitter_princial.addWidget(self.panel_materials)
+        splitter_princial.setSizes([200,600,200])
+        splitter_princial.setCollapsible(0, False)
+        splitter_princial.setCollapsible(2, False)
+
+        layout_horizontal = QHBoxLayout(widget_central)
+        layout_horizontal.addWidget(splitter_princial)
+
+        # boton guardar temporal
+
+        self._configurar_menu()
 
         self.ventana_3D.objeto_seleccionado_signal.connect(self.panel_inspector.seleccionar_item)
 
+        def actualizar_sincronizacion(nombre_objeto):
+            self.panel_inspector.seleccionar_item(nombre_objeto)
+
+            for entidad in self.ventana_3D.escena:
+                if entidad.nombre == nombre_objeto:
+                    if entidad.tiene_material:
+                        self.panel_materials.resaltar_material(entidad.material)
+                        print("hola")
+                    break
+
+        self.ventana_3D.objeto_seleccionado_signal.connect(actualizar_sincronizacion)
+
+    def guardar_escena(self):
+        resultado = QFileDialog.getSaveFileName(
+            self,
+            "Guardar Escena",
+            "",
+            "Visor 3D (*.vs3d)"
+        )
+        ruta_archivo = resultado[0]
+        if ruta_archivo:
+            datos = {
+                "materiales":self.ventana_3D.obtener_datos_materiales(),
+                "escena":self.ventana_3D.obtener_datos_escena()
+            }
+            with open(ruta_archivo,'w') as f:
+                json.dump(datos,f)
+
+    def cargar_escena_archivo(self):
+        ruta, _ = QFileDialog.getOpenFileName(
+            self,
+            "Cargar Escena",
+            "",
+            "Visor 3D (*.vs3d)"
+        )
+        if ruta:
+            with open(ruta,'r') as f:
+                data = json.load(f)
+
+                self.ventana_3D.cargar_escena_desde_datos(data)
+
+                self.refrescar_ui()
 
 
+    def refrescar_ui(self):
+        self.panel_inspector.lista_objetos.clear()
+        for e in self.ventana_3D.escena:
+            self.panel_inspector.lista_objetos.addItem(e.nombre)
+
+        self.panel_materials.lista_materials.clear()
+        for nombre in self.ventana_3D.materiales.keys():
+            self.panel_materials.lista_materials.addItem(nombre)
+            if self.ventana_3D.materiales != {}:
+                self.panel_materials.btn_aplicar_material.setEnabled(True)
+
+    def _configurar_menu(self):
+        barra = self.menuBar()
+        menu_archivo = barra.addMenu("Archivo")
+
+        accion_guardar = menu_archivo.addAction("Guardar")
+        accion_guardar.setShortcut("Ctrl+S")
+        accion_guardar.triggered.connect(self.guardar_escena)
+
+        accion_cargar = menu_archivo.addAction("Cargar")
+        accion_cargar.setShortcut("Ctrl+O")
+        accion_cargar.triggered.connect(self.cargar_escena_archivo)
+
+        menu_archivo.addSeparator()
+        accion_salir = menu_archivo.addAction("Salir")
+        accion_salir.triggered.connect(self.close)

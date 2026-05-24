@@ -7,8 +7,11 @@ in vec2 v_uv;
 out vec4 f_color;
 
 uniform vec3 u_pos_camara;
-//uniform vec3 u_color;
+uniform vec3 u_color;
 uniform sampler2D u_textura;
+uniform int u_tiene_material;
+uniform vec3 u_color_material;
+uniform int u_tiene_albedo;
 
 
 
@@ -36,9 +39,18 @@ void main(){
 
     //vec3 color_final_1 = mix(u_color,borde_color,rim);
     vec3 color_luz = vec3(1.0,1.0,1.0);
-    vec4 color_textura = texture(u_textura,v_uv);
-    vec3 color_final = (vec3(color_textura)*(diffuse+ ambient)) + (color_luz * specular);
-
+    vec4 color_textura;
+    if (u_tiene_albedo==1){
+        color_textura = texture(u_textura,v_uv);
+    }else{
+        color_textura = vec4(u_color_material,1.0);
+    }
+    vec3 color_final;
+    if (u_tiene_material==1){
+        color_final = (vec3(color_textura)*(diffuse+ ambient)) + (color_luz * specular);
+    }else{
+        color_final = (u_color*(diffuse+ ambient)) + (color_luz * specular);
+    }
 
 
     f_color=vec4(color_final,1.0);
