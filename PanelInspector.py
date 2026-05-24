@@ -6,6 +6,7 @@ from PySide6.QtCore import *
 from PySide6.QtWidgets import *
 
 class PanelInspector(QWidget):
+    objeto_seleccionado_signal = Signal(str)
     def __init__(self,ventana_3D,parent=None):
         super(PanelInspector,self).__init__(parent)
         self.ventana_3D = ventana_3D
@@ -176,8 +177,9 @@ class PanelInspector(QWidget):
 
             nuevo_elemento_escena = nuevo_elemento_dic
             self.ventana_3D.escena.append(nuevo_elemento_escena)
-
-            self.lista_objetos.addItem(nombre_unico)
+            item = QListWidgetItem(nombre_unico)
+            item.setFlags(item.flags()|Qt.ItemIsEditable)
+            self.lista_objetos.addItem(item)
             self.lista_objetos.setCurrentRow(self.lista_objetos.count() - 1)
 
     def cambiar_objeto_seleccionado(self,fila_seleccionada):
@@ -226,7 +228,9 @@ class PanelInspector(QWidget):
         self.spin_esc_x.blockSignals(False)
         self.spin_esc_y.blockSignals(False)
         self.spin_esc_z.blockSignals(False)
+        self.objeto_seleccionado_signal.emit(objeto_activo.nombre)
 
+        self.lista_objetos.itemChanged.connect(self.actualizar_nombre_objeto)
 
     def limpiar_viewport(self):
         for nombre_modelo, vao in self.ventana_3D.modelos.items():
@@ -287,3 +291,8 @@ class PanelInspector(QWidget):
         objeto_activo.posicion = np.array( [trans_x, trans_y, trans_z],dtype='f4')
         objeto_activo.escala = np.array([esc_x, esc_y, esc_z],dtype='f4')
 
+    def actualizar_nombre_objeto(self,item):
+        fila = self.lista_objetos.row(item)
+        if fila != -1:
+            nombre = item.text()
+            self.ventana_3D.escena[fila].nombre = nombre

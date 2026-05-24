@@ -53,10 +53,11 @@ class MainApp(QMainWindow):
                     if entidad.tiene_material:
                         self.panel_materials.resaltar_material(entidad.material)
                         print("hola")
+                        self.ventana_3D.material_activo=entidad.material
                     break
 
         self.ventana_3D.objeto_seleccionado_signal.connect(actualizar_sincronizacion)
-
+        self.panel_inspector.objeto_seleccionado_signal.connect(actualizar_sincronizacion)
     def guardar_escena(self):
         resultado = QFileDialog.getSaveFileName(
             self,
@@ -92,11 +93,15 @@ class MainApp(QMainWindow):
     def refrescar_ui(self):
         self.panel_inspector.lista_objetos.clear()
         for e in self.ventana_3D.escena:
-            self.panel_inspector.lista_objetos.addItem(e.nombre)
+            item = QListWidgetItem(e.nombre)
+            item.setFlags(item.flags()|Qt.ItemIsEditable)
+            self.panel_inspector.lista_objetos.addItem(item)
 
         self.panel_materials.lista_materials.clear()
         for nombre in self.ventana_3D.materiales.keys():
-            self.panel_materials.lista_materials.addItem(nombre)
+            item = QListWidgetItem(nombre)
+            item.setFlags(item.flags()|Qt.ItemIsEditable)
+            self.panel_materials.lista_materials.addItem(item)
             if self.ventana_3D.materiales != {}:
                 self.panel_materials.btn_aplicar_material.setEnabled(True)
 

@@ -2,6 +2,7 @@ from PySide6.QtCore import *
 from PySide6.QtWidgets import *
 
 class PanelMaterials(QWidget):
+
     def __init__(self,ventana_3d,parent=None):
         super().__init__()
         self.venana_3d = ventana_3d
@@ -17,7 +18,9 @@ class PanelMaterials(QWidget):
         layout_materials.setAlignment(Qt.AlignTop)
 
         self.lista_materials = QListWidget()
+        self.lista_materials.setEditTriggers(QAbstractItemView.DoubleClicked)
         self.lista_materials.setFixedHeight(120)
+
 
 
 
@@ -56,6 +59,7 @@ class PanelMaterials(QWidget):
         self.btn_aplicar_material.clicked.connect(self.asignar_materia_objeto)
         self.lista_materials.currentItemChanged.connect((self.seleccionar_material))
         self.btn_cargar_albedo.clicked.connect(self.abrir_cargar_albedo)
+        self.lista_materials.itemChanged.connect(self.actualizar_nombre_objeto)
 
     @Slot(str)
     def resaltar_material(self,nombre_material):
@@ -76,7 +80,9 @@ class PanelMaterials(QWidget):
             contador += 1
 
         material =  self.venana_3d.carga_material(nombre_material_unico)
-        self.lista_materials.addItem(nombre_material_unico)
+        item = QListWidgetItem(nombre_material_unico)
+        item.setFlags(item.flags()|Qt.ItemIsEditable)
+        self.lista_materials.addItem(item)
         self.lista_materials.setCurrentRow(self.lista_materials.count()-1)
         self.venana_3d.materiales[nombre_material_unico] = material
 
@@ -116,6 +122,24 @@ class PanelMaterials(QWidget):
                 material_activo.albedo = nueva_textura
                 material_activo.ruta_albedo =ruta_archivo
                 material_activo.tiene_albedo = True
+
+    def actualizar_nombre_objeto(self,item):
+
+
+        nuevo_nombre = item.text()
+        nombre_anterior = self.venana_3d.material_activo
+
+        material = self.venana_3d.materiales.pop(nombre_anterior)
+        material.nombre = nuevo_nombre
+        self.venana_3d.materiales[nuevo_nombre] = material
+
+        for entidad in self.venana_3d.escena:
+            if entidad.material == nombre_anterior:
+                entidad.material = nuevo_nombre
+
+
+
+
 
 
 
