@@ -131,9 +131,17 @@ class Viewport(QWindow):
                             textura = material.albedo
                             textura.use(location = 0)
                             self.programa["u_tiene_albedo"] = 1 if material.tiene_albedo else 0
-                        else:
+
+                        elif not material.tiene_albedo:
                             self.programa["u_color_material"].write(material.color)
                             self.programa["u_tiene_albedo"]= 1 if material.tiene_albedo else 0
+                        if material.tiene_normal:
+                            normal = material.normal
+                            normal.use(location = 1)
+                            self.programa["u_tiene_normal"] = 1
+
+                        elif not material.tiene_normal:
+                            self.programa["u_tiene_normal"] = 0
 
 
                 except:
@@ -149,6 +157,7 @@ class Viewport(QWindow):
                 self.programa['u_model'].write(m_model)
                 self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
                 self.programa['u_textura'] = 0
+                self.programa["u_normal_map"] = 1
 
                 self.programa['u_tiene_material'] = 1 if entidad.tiene_material else 0
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
@@ -342,7 +351,7 @@ class Viewport(QWindow):
 
         return self.posicion_camara, direccion_mundo[:3]
 
-    def cargar_texturas (self,ruta_archivo):
+    def cargar_texturas (self,ruta_archivo,es_normal=False):
         imagen = Image.open(ruta_archivo).transpose(Image.FLIP_TOP_BOTTOM)
         imagen = imagen.convert('RGBA')
 
@@ -351,9 +360,9 @@ class Viewport(QWindow):
             components = 4,
             data = imagen.tobytes()
         )
-
-        textura.build_mipmaps()
-        textura.filter = (moderngl.LINEAR_MIPMAP_LINEAR,moderngl.LINEAR)
+        if not es_normal:
+            textura.build_mipmaps()
+            textura.filter = (moderngl.LINEAR_MIPMAP_LINEAR,moderngl.LINEAR)
         return textura
 
     def carga_material (self,nombre_material):
@@ -373,6 +382,7 @@ class Viewport(QWindow):
         for nombre, mat in self.materiales.items():
             datos[nombre]={
                 "albedo_path":mat.ruta_albedo,
+                "normal_path":mat.ruta_normal,
                 "color":mat.color.tolist(),
             }
         return datos
@@ -404,6 +414,12 @@ class Viewport(QWindow):
                     nuevo_mat.albedo = self.cargar_texturas(ruta)
                     nuevo_mat.ruta_albedo = ruta
                     nuevo_mat.tiene_albedo = True
+
+                ruta_normal = info.get("normal_path")
+                if ruta_normal and os.path.exists(ruta_normal):
+                    nuevo_mat.normal = self.cargar_texturas(ruta_normal)
+                    nuevo_mat.ruta_normal = ruta_normal
+                    nuevo_mat.tiene_normal = True
 
                 self.materiales[nombre] = nuevo_mat
 

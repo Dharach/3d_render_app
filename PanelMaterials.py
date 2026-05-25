@@ -45,9 +45,15 @@ class PanelMaterials(QWidget):
         layout_mapas.setAlignment(Qt.AlignTop)
         grid_mapas = QGridLayout(grupo_mapas)
         grid_mapas.setSpacing(8)
+
         self.btn_cargar_albedo = QPushButton("Cargar Albedo")
         grid_mapas.addWidget(self.btn_cargar_albedo,0,0)
+
+        self.btn_cargar_normal = QPushButton("Cargar Normal")
+        grid_mapas.addWidget(self.btn_cargar_normal, 1, 0)
+
         layout_mapas.addLayout(grid_mapas)
+
 
         layout_principal.addWidget(grupo_materials)
         layout_principal.addWidget(grupo_mapas)
@@ -60,7 +66,7 @@ class PanelMaterials(QWidget):
         self.lista_materials.currentItemChanged.connect((self.seleccionar_material))
         self.btn_cargar_albedo.clicked.connect(self.abrir_cargar_albedo)
         self.lista_materials.itemChanged.connect(self.actualizar_nombre_objeto)
-
+        self.btn_cargar_normal.clicked.connect(self.abrir_cargar_normal)
     @Slot(str)
     def resaltar_material(self,nombre_material):
         items = self.lista_materials.findItems(nombre_material,Qt.MatchExactly)
@@ -123,6 +129,21 @@ class PanelMaterials(QWidget):
                 material_activo.ruta_albedo =ruta_archivo
                 material_activo.tiene_albedo = True
 
+    def abrir_cargar_normal(self,):
+        if self.venana_3d.materiales:
+            ruta_archivo , _ =QFileDialog.getOpenFileName(
+                self,
+                "Open File",
+                ""
+            )
+            if ruta_archivo:
+                nueva_normal = self.venana_3d.cargar_texturas(ruta_archivo,es_normal=True)
+                material_activo = self.venana_3d.materiales[self.venana_3d.material_activo]
+                material_activo.normal = nueva_normal
+                material_activo.ruta_normal = ruta_archivo
+                material_activo.tiene_normal = True
+                print (f"mapa normal {ruta_archivo} cargadado")
+
     def actualizar_nombre_objeto(self,item):
 
 
@@ -132,6 +153,7 @@ class PanelMaterials(QWidget):
         material = self.venana_3d.materiales.pop(nombre_anterior)
         material.nombre = nuevo_nombre
         self.venana_3d.materiales[nuevo_nombre] = material
+        self.venana_3d.material_activo = nuevo_nombre
 
         for entidad in self.venana_3d.escena:
             if entidad.material == nombre_anterior:

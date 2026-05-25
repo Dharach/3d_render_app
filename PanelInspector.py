@@ -166,9 +166,11 @@ class PanelInspector(QWidget):
 
             contador = 1
             nombre_unico = nombre_objeto
-            while nombre_unico in self.ventana_3D.modelos:
-                nombre_unico = f"{nombre_objeto}_{contador}"
-                contador += 1
+            for entidad in self.ventana_3D.escena:
+
+                while nombre_unico == entidad.nombre:
+                    nombre_unico = f"{nombre_objeto}_{contador}"
+                    contador += 1
 
             print(f"Cargado en VRAM con el ID: {nombre_unico}")
 

@@ -5,6 +5,8 @@ class Material:
         self.color =np.array([1.0,1.0,1.0],dtype="f4")
         self.albedo = None
         self.ruta_albedo = None
-        self.normal = None
-
         self.tiene_albedo = False
+
+        self.normal = None
+        self.tiene_normal = False
+        self.ruta_normal = None
