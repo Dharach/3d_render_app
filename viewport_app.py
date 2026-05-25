@@ -17,6 +17,7 @@ from trimesh.ray.ray_pyembree import RayMeshIntersector
 from PySide6.QtCore import Signal,Slot
 from entidad import Entidad
 from Material import Material
+from Luz import Luz
 
 try:
     with open("shader.vert", "r", encoding="utf-8") as f:
@@ -49,16 +50,15 @@ class Viewport(QWindow):
         self.escena = [ ]
         self.modelos = {}
         self.materiales = {}
-        self.luces_escena = [
-            {
-                "posicion": (3.0, 4.0, 5.0),  # Luz principal blanca
-                "color": (1.0, 1.0, 1.0)
-            },
-            {
-                "posicion": (-4.0, 1.5, -3.0),  # Luz de contra azul
-                "color": (0.2, 0.4, 1.0)
-            }
-        ]
+
+        luz_1 = Luz("Luz principal")
+        luz_1.posicion = (3.0, 4.0, 5.0)
+        luz_1.color = (1.0, 1.0, 1.0)
+        luz_2 = Luz("Luz contra")
+        luz_2.posicion = (-4.0, 2.0, -3.0)
+        luz_2.color = (0.2, 0.4, 1.0)
+
+        self.luces_escena = [luz_1,luz_2]
 
         self.camara_target = np.array([0.0, 0.0, 0.0],dtype='f4')
 
@@ -187,9 +187,9 @@ class Viewport(QWindow):
                     nombre_col = f"u_luces[{i}].color"
 
                     if nombre_pos in self.programa:
-                        self.programa[nombre_pos].value =luz["posicion"]
+                        self.programa[nombre_pos].value =luz.posicion
                     if nombre_col in self.programa:
-                        self.programa[nombre_col].value = luz["color"]
+                        self.programa[nombre_col].value = luz.color
 
 
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
