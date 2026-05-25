@@ -19,6 +19,14 @@ uniform int u_tiene_normal;
 uniform float u_metallic;
 uniform float u_roughness;
 
+struct Luz{
+    vec3 posicion;
+    vec3 color;
+};
+#define MAX_LUCES 4
+uniform Luz u_luces[MAX_LUCES];
+uniform int u_num_luces;
+
 vec3 fresnelSchlick(float cosTheta, vec3 F0){
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta,0.0,1.0),5.0);
 }
@@ -81,7 +89,7 @@ void main(){
 
     vec3 pos_luz = vec3(0.0,4.0,3.0);
     vec3 normal = normalize(v_normal);
-    vec3 direccion_luz = normalize(pos_luz - v_pos_mundo);
+
     vec3 dir_vista = normalize(u_pos_camara - v_pos_mundo);
     vec3 normal_final = normal;
 
@@ -116,32 +124,40 @@ void main(){
     vec3 F0 = vec3(0.04);
     F0 = mix(F0,albedo,u_metallic);
 
+    vec3 iluminacion_directa_total = vec3(0.0);
+
+    for (int i=0; i<u_num_luces;i++){
+
+        vec3 direccion_luz = normalize(u_luces[i].posicion - v_pos_mundo);
+
+        vec3 H = normalize(direccion_luz + dir_vista);
+
+        vec3 F = fresnelSchlick(max(dot(H, dir_vista), 0.0), F0);
+
+        float D = DistributionGGX(normal_final, H, u_roughness);
+
+        float G = GeometrySmith(normal_final, dir_vista, direccion_luz, u_roughness);
+
+        vec3 numerador = D * F * G;
+
+        float denominador = 4.0 * max(dot(normal_final, dir_vista), 0.0) * max(dot(normal_final, direccion_luz), 0.0);
+        vec3 specular = numerador/ max(denominador, 0.0001);
+
+        vec3 kS = F;
+        vec3 kD = vec3(1.0) - kS;
+        kD *= (1.0 - u_metallic);
+
+        float NdotL = max(dot(normal_final, direccion_luz), 0.0);
 
 
-    vec3 H = normalize(direccion_luz + dir_vista);
+        vec3 difuso = (kD *albedo/3.14159265359);
 
-    vec3 F = fresnelSchlick(max(dot(H,dir_vista),0.0),F0);
+        iluminacion_directa_total = (difuso + specular) * u_luces[i].color *NdotL;
 
-    float D = DistributionGGX(normal_final,H, u_roughness);
-
-    float G = GeometrySmith(normal_final,dir_vista,direccion_luz,u_roughness);
-
-    vec3 numerador = D * F * G;
-
-    float denominador = 4.0 * max(dot(normal_final,dir_vista),0.0) * max(dot(normal_final,direccion_luz),0.0);
-    vec3 specular = numerador/ max(denominador,0.0001);
-
-    vec3 kS = F;
-    vec3 kD = vec3(1.0) - kS;
-    kD *= (1.0 - u_metallic);
-
-    float NdotL = max(dot(normal_final,direccion_luz),0.0);
-    vec3 color_luz = vec3(1.0,1.0,1.0);
-
-    vec3 difuso = (kD *albedo/3.14159265359);
+    }
 
     vec3 ambient = albedo * 0.15;
-    vec3 color_lineal = ambient + (difuso + specular)* color_luz * NdotL;
+    vec3 color_lineal = ambient + iluminacion_directa_total;
     vec3 color_comprimido = color_lineal / (color_lineal + vec3(1.0));
     vec3 color_final = pow(color_comprimido, vec3(1.0/2.2));
 

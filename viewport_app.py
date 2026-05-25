@@ -49,6 +49,16 @@ class Viewport(QWindow):
         self.escena = [ ]
         self.modelos = {}
         self.materiales = {}
+        self.luces_escena = [
+            {
+                "posicion": (3.0, 4.0, 5.0),  # Luz principal blanca
+                "color": (1.0, 1.0, 1.0)
+            },
+            {
+                "posicion": (-4.0, 1.5, -3.0),  # Luz de contra azul
+                "color": (0.2, 0.4, 1.0)
+            }
+        ]
 
         self.camara_target = np.array([0.0, 0.0, 0.0],dtype='f4')
 
@@ -164,8 +174,24 @@ class Viewport(QWindow):
                 self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
                 self.programa['u_textura'] = 0
                 self.programa["u_normal_map"] = 1
-
                 self.programa['u_tiene_material'] = 1 if entidad.tiene_material else 0
+
+                #informacion de las luces para el shader de fragmentos
+
+                num_luces_activas = len(self.luces_escena)
+                if 'u_num_luces' in self.programa:
+                    self.programa['u_num_luces'].value = num_luces_activas
+
+                for i, luz in enumerate(self.luces_escena):
+                    nombre_pos = f"u_luces[{i}].posicion"
+                    nombre_col = f"u_luces[{i}].color"
+
+                    if nombre_pos in self.programa:
+                        self.programa[nombre_pos].value =luz["posicion"]
+                    if nombre_col in self.programa:
+                        self.programa[nombre_col].value = luz["color"]
+
+
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
                 vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
                 vao_a_dibujar.render(mode=moderngl.TRIANGLES)
