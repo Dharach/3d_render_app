@@ -16,8 +16,48 @@ uniform vec3 u_color_material;
 uniform int u_tiene_albedo;
 uniform int u_tiene_normal;
 
-vec3 phong (vec3 pos_luz, vec3 normal, vec3 direccion_luz,vec4 color_textura){
-    vec3 dir_vista = normalize(u_pos_camara - v_pos_mundo);
+uniform float u_metallic;
+uniform float u_roughness;
+
+vec3 fresnelSchlick(float cosTheta, vec3 F0){
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta,0.0,1.0),5.0);
+}
+
+float DistributionGGX(vec3 N,vec3 H, float roughness){
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float NdotH = max(dot(N,H),0.0);
+    float NdotH2 = NdotH * NdotH;
+
+    float nom = a2;
+    float denom = (NdotH2 *(a2-1.0)+1.0);
+    denom = 3.14159265359 * denom * denom;
+
+    return nom / max(denom,0.000001 );
+}
+
+float GeometrySchlickGGX(float NdotV,float roughness){
+
+    float r = (roughness + 1.0);
+    float k = (r*r) / 8.0;
+
+    float nom = NdotV;
+    float denom = NdotV * (1.0 -k) + k;
+    return nom / denom;
+}
+
+float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness){
+    float NdotV = max(dot(N,V),0.0);
+    float NdotL = max(dot(N,L),0.0);
+
+    float ggx2 = GeometrySchlickGGX(NdotV,roughness);
+    float ggx1 = GeometrySchlickGGX(NdotL,roughness);
+
+    return ggx1 * ggx2;
+}
+
+vec3 phong (vec3 pos_luz, vec3 normal, vec3 direccion_luz,vec4 color_textura,vec3 dir_vista){
+
     vec3 dir_reflejo = reflect(-direccion_luz,normal);
 
     float ambient = 0.15;
@@ -42,7 +82,7 @@ void main(){
     vec3 pos_luz = vec3(0.0,4.0,3.0);
     vec3 normal = normalize(v_normal);
     vec3 direccion_luz = normalize(pos_luz - v_pos_mundo);
-
+    vec3 dir_vista = normalize(u_pos_camara - v_pos_mundo);
     vec3 normal_final = normal;
 
     if(u_tiene_normal==1 && u_tiene_material==1){
@@ -60,13 +100,56 @@ void main(){
 
 
     vec4 color_textura;
-    if (u_tiene_albedo==1){
-        color_textura = texture(u_textura,v_uv);
-    }else{
-        color_textura = vec4(u_color_material,1.0);
+    if (u_tiene_material==1){
+        if (u_tiene_albedo==1){
+            color_textura = texture(u_textura, v_uv);
+        } else {
+            color_textura = vec4(u_color_material, 1.0);
+        }
     }
-    
-    vec3 color_phong = phong(pos_luz,normal_final,direccion_luz,color_textura);
+    else {
+        color_textura = vec4(u_color,1.0);
+    }
+    //Calculos PBR
 
-    f_color=vec4(color_phong,1.0);
+    vec3 albedo = vec3(color_textura);
+    vec3 F0 = vec3(0.04);
+    F0 = mix(F0,albedo,u_metallic);
+
+
+
+    vec3 H = normalize(direccion_luz + dir_vista);
+
+    vec3 F = fresnelSchlick(max(dot(H,dir_vista),0.0),F0);
+
+    float D = DistributionGGX(normal_final,H, u_roughness);
+
+    float G = GeometrySmith(normal_final,dir_vista,direccion_luz,u_roughness);
+
+    vec3 numerador = D * F * G;
+
+    float denominador = 4.0 * max(dot(normal_final,dir_vista),0.0) * max(dot(normal_final,direccion_luz),0.0);
+    vec3 specular = numerador/ max(denominador,0.0001);
+
+    vec3 kS = F;
+    vec3 kD = vec3(1.0) - kS;
+    kD *= (1.0 - u_metallic);
+
+    float NdotL = max(dot(normal_final,direccion_luz),0.0);
+    vec3 color_luz = vec3(1.0,1.0,1.0);
+
+    vec3 difuso = (kD *albedo/3.14159265359);
+
+    vec3 ambient = albedo * 0.15;
+    vec3 color_lineal = ambient + (difuso + specular)* color_luz * NdotL;
+    vec3 color_comprimido = color_lineal / (color_lineal + vec3(1.0));
+    vec3 color_final = pow(color_comprimido, vec3(1.0/2.2));
+
+
+
+    //vec3 color_phong = phong(pos_luz,normal_final,direccion_luz,color_textura,dir_vista);
+
+    //f_color=vec4(color_phong,1.0);
+
+    f_color = vec4(color_final,1.0);
 }

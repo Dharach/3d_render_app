@@ -143,6 +143,12 @@ class Viewport(QWindow):
                         elif not material.tiene_normal:
                             self.programa["u_tiene_normal"] = 0
 
+                        self.programa["u_metallic"].value = material.metallic
+                        self.programa["u_roughness"].value = material.roughness
+                    else:
+                        self.programa["u_metallic"].value = 0.5
+                        self.programa["u_rougness"].value = 0.5
+
 
                 except:
                     print("No hay textura cargada")

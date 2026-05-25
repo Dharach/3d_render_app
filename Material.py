@@ -10,3 +10,6 @@ class Material:
         self.normal = None
         self.tiene_normal = False
         self.ruta_normal = None
+
+        self.roughness = 0.5
+        self.metallic = 0.3

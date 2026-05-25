@@ -52,6 +52,22 @@ class PanelMaterials(QWidget):
         self.btn_cargar_normal = QPushButton("Cargar Normal")
         grid_mapas.addWidget(self.btn_cargar_normal, 1, 0)
 
+        #Deslizado metallic
+        self.lbl_metallic = QLabel("Metallic")
+        self.slider_metallic = QSlider(Qt.Horizontal)
+        self.slider_metallic.setRange(0,100)
+        self.slider_metallic.setValue(0)
+        self.slider_metallic.setEnabled(False)
+        grid_mapas.addWidget(self.lbl_metallic,2,0)
+        grid_mapas.addWidget(self.slider_metallic,2,1)
+
+        self.lbl_roughness = QLabel("Roughness")
+        self.slider_roughnes = QSlider(Qt.Horizontal)
+        self.slider_roughnes.setRange(0,100)
+        self.slider_roughnes.setValue(50)
+        grid_mapas.addWidget(self.lbl_roughness,3,0)
+        grid_mapas.addWidget(self.slider_roughnes,3,1)
+
         layout_mapas.addLayout(grid_mapas)
 
 
@@ -67,6 +83,9 @@ class PanelMaterials(QWidget):
         self.btn_cargar_albedo.clicked.connect(self.abrir_cargar_albedo)
         self.lista_materials.itemChanged.connect(self.actualizar_nombre_objeto)
         self.btn_cargar_normal.clicked.connect(self.abrir_cargar_normal)
+
+        self.slider_roughnes.valueChanged.connect(self.actualizar_roughness)
+        self.slider_metallic.valueChanged.connect(self.actualizar_metallic)
     @Slot(str)
     def resaltar_material(self,nombre_material):
         items = self.lista_materials.findItems(nombre_material,Qt.MatchExactly)
@@ -91,6 +110,7 @@ class PanelMaterials(QWidget):
         self.lista_materials.addItem(item)
         self.lista_materials.setCurrentRow(self.lista_materials.count()-1)
         self.venana_3d.materiales[nombre_material_unico] = material
+        self.slider_metallic.setEnabled(True)
 
         print(f"material creado como {nombre_material_unico}")
 
@@ -102,6 +122,24 @@ class PanelMaterials(QWidget):
             nombre =current.text()
             self.venana_3d.material_activo = nombre
             print (f"material activo {nombre}")
+            self.slider_metallic.setEnabled(True)
+
+            self.slider_metallic.blockSignals(True)
+            self.lbl_metallic.blockSignals(True)
+            self.slider_metallic.setValue(self.venana_3d.materiales[nombre].metallic*100)
+            self.lbl_metallic.setText(f"Metallic = {self.venana_3d.materiales[nombre].metallic:.2f}")
+
+            self.slider_metallic.blockSignals(False)
+            self.lbl_metallic.blockSignals(False)
+
+            self.slider_roughnes.blockSignals(True)
+            self.lbl_roughness.blockSignals(True)
+
+            self.slider_roughnes.setValue(self.venana_3d.materiales[nombre].roughness*100)
+            self.lbl_roughness.setText(f"Roughness = {self.venana_3d.materiales[nombre].roughness:.2f}")
+
+            self.slider_roughnes.blockSignals(False)
+            self.lbl_roughness.blockSignals(False)
 
     def asignar_materia_objeto(self):
         if self.venana_3d.objeto_activo != None:
@@ -161,7 +199,17 @@ class PanelMaterials(QWidget):
 
 
 
+    def actualizar_metallic (self,valor_entero):
+        valor_float = valor_entero/100.0
+        self.lbl_metallic.setText(f"Metallic = {valor_float:.2f}")
+        material_activo = self.lista_materials.currentItem().text()
+        self.venana_3d.materiales[material_activo].metallic = valor_float
 
+    def actualizar_roughness(self,entero):
+        valor_float = entero/100.0
+        self.lbl_roughness.setText(f"Roughness = {valor_float:.2f}")
+        material_activo = self.lista_materials.currentItem().text()
+        self.venana_3d.materiales[material_activo].roughness = valor_float
 
 
 
