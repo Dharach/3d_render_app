@@ -152,12 +152,12 @@ void main(){
 
         vec3 difuso = (kD *albedo/3.14159265359);
 
-        iluminacion_directa_total = (difuso + specular) * u_luces[i].color *NdotL;
+        iluminacion_directa_total += (difuso + specular) * u_luces[i].color *NdotL;
 
     }
 
     vec3 ambient = albedo * 0.15;
-    vec3 color_lineal = ambient + iluminacion_directa_total;
+    vec3 color_lineal = ambient + iluminacion_directa_total*10.0;
     vec3 color_comprimido = color_lineal / (color_lineal + vec3(1.0));
     vec3 color_final = pow(color_comprimido, vec3(1.0/2.2));
 

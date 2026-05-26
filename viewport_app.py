@@ -52,7 +52,7 @@ class Viewport(QWindow):
         self.materiales = {}
 
         luz_1 = Luz("Luz principal")
-        luz_1.posicion = (3.0, 4.0, 5.0)
+        luz_1.posicion = (1.0, 4.0, 2.0)
         luz_1.color = (1.0, 1.0, 1.0)
         luz_2 = Luz("Luz contra")
         luz_2.posicion = (-4.0, 2.0, -3.0)
