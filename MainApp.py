@@ -133,5 +133,9 @@ class MainApp(QMainWindow):
         accion_cargar.triggered.connect(self.cargar_escena_archivo)
 
         menu_archivo.addSeparator()
+        accion_importar=menu_archivo.addAction("Importar")
+        accion_importar.triggered.connect(self.panel_derecho.panel_outline.abrir_explorador)
+
+        menu_archivo.addSeparator()
         accion_salir = menu_archivo.addAction("Salir")
         accion_salir.triggered.connect(self.close)

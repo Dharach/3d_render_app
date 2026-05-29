@@ -12,96 +12,104 @@ class PanelDatosObjeto(QWidget):
         layout_principal.setSpacing(15)
         layout_principal.setAlignment(Qt.AlignTop)
 
-        self.grupo_transformaciones = QGroupBox("Grupo transformaciones")
-        layout_transformaciones_grid = QGridLayout(self.grupo_transformaciones)
-        layout_transformaciones_grid.setSpacing(0)
+        self.grupo_rotacion = QGroupBox("Rotacion")
+        layout_rotacion_grid = QGridLayout(self.grupo_rotacion)
+        layout_rotacion_grid.setSpacing(0)
 
         # EJE X
-        layout_transformaciones_grid.addWidget(QLabel(" X:"), 0, 0)
+        layout_rotacion_grid.addWidget(QLabel(" X:"), 0, 0)
         self.spin_rot_x = QDoubleSpinBox()
         self.spin_rot_x.setMaximumWidth(75)
         self.spin_rot_x.setRange(-360, 360)
         self.spin_rot_x.setSuffix(" º")
         #self.spin_rot_x.setSingleStep(5.0)
-        layout_transformaciones_grid.addWidget(self.spin_rot_x, 0, 1)
+        layout_rotacion_grid.addWidget(self.spin_rot_x, 0, 1)
 
         # EJE Y
-        layout_transformaciones_grid.addWidget(QLabel(" Y:"), 0, 2)
+        layout_rotacion_grid.addWidget(QLabel(" Y:"), 0, 2)
         self.spin_rot_y = QDoubleSpinBox()
         self.spin_rot_y.setMaximumWidth(75)
         self.spin_rot_y.setRange(-360.0, 360.0)
         self.spin_rot_y.setSuffix(" °")
         self.spin_rot_y.setSingleStep(5.0)
-        layout_transformaciones_grid.addWidget(self.spin_rot_y, 0, 3)
+        layout_rotacion_grid.addWidget(self.spin_rot_y, 0, 3)
 
         # EJE Z
-        layout_transformaciones_grid.addWidget(QLabel("Z:"), 0, 4)
+        layout_rotacion_grid.addWidget(QLabel("Z:"), 0, 4)
         self.spin_rot_z = QDoubleSpinBox()
         self.spin_rot_z.setMaximumWidth(75)
         self.spin_rot_z.setRange(-360.0, 360.0)
         self.spin_rot_z.setSuffix(" °")
         self.spin_rot_z.setSingleStep(5.0)
-        layout_transformaciones_grid.addWidget(self.spin_rot_z, 0, 5)
+        layout_rotacion_grid.addWidget(self.spin_rot_z, 0, 5)
 
         # Traslacion
         # Eje X
-        layout_transformaciones_grid.addWidget(QLabel("X:"), 1, 0)
+        self.grupo_traslacion = QGroupBox("Traslacion")
+        layout_traslacion_grid = QGridLayout(self.grupo_traslacion)
+        layout_traslacion_grid.addWidget(QLabel("X:"), 0, 0)
         self.spin_trans_x = QDoubleSpinBox()
         self.spin_trans_x.setMaximumWidth(75)
         self.spin_trans_x.setRange(-200, 200)
         self.spin_trans_x.setSuffix(" u")
         self.spin_trans_x.setSingleStep(1.0)
-        layout_transformaciones_grid.addWidget(self.spin_trans_x, 1, 1)
+        layout_traslacion_grid.addWidget(self.spin_trans_x, 0, 1)
 
         # EJE Y
-        layout_transformaciones_grid.addWidget(QLabel("Y:"), 1, 2)
+        layout_traslacion_grid.addWidget(QLabel("Y:"), 0, 2)
         self.spin_trans_y = QDoubleSpinBox()
         self.spin_trans_y.setMaximumWidth(75)
         self.spin_trans_y.setRange(-200, 200)
         self.spin_trans_y.setSuffix(" u")
         self.spin_trans_y.setSingleStep(1.0)
-        layout_transformaciones_grid.addWidget(self.spin_trans_y, 1, 3)
+        layout_traslacion_grid.addWidget(self.spin_trans_y, 0, 3)
 
         # EJE z
-        layout_transformaciones_grid.addWidget(QLabel("Z:"), 1, 4)
+        layout_traslacion_grid.addWidget(QLabel("Z:"), 0, 4)
         self.spin_trans_z = QDoubleSpinBox()
         self.spin_trans_z.setMaximumWidth(75)
         self.spin_trans_z.setRange(-200, 200)
         self.spin_trans_z.setSuffix(" u")
         self.spin_trans_z.setSingleStep(1.0)
-        layout_transformaciones_grid.addWidget(self.spin_trans_z, 1, 5)
+        layout_traslacion_grid.addWidget(self.spin_trans_z, 0, 5)
+
+        #escala
+        self.grupo_escala = QGroupBox("Escala")
+        layout_escala_grid = QGridLayout(self.grupo_escala)
 
         # EJE X
-        layout_transformaciones_grid.addWidget(QLabel("X:"), 2, 0)
+        layout_escala_grid.addWidget(QLabel("X:"), 0, 0)
         self.spin_esc_x = QDoubleSpinBox()
         self.spin_esc_x.setMaximumWidth(75)
         self.spin_esc_x.setRange(-200, 200)
         self.spin_esc_x.setValue(1.0)
         self.spin_esc_x.setSuffix(" ")
         self.spin_esc_x.setSingleStep(1.0)
-        layout_transformaciones_grid.addWidget(self.spin_esc_x, 2, 1)
+        layout_escala_grid.addWidget(self.spin_esc_x, 0, 1)
 
         # EJE Y
-        layout_transformaciones_grid.addWidget(QLabel("Y:"), 2, 2)
+        layout_escala_grid.addWidget(QLabel("Y:"), 0, 2)
         self.spin_esc_y = QDoubleSpinBox()
         self.spin_esc_y.setMaximumWidth(75)
         self.spin_esc_y.setRange(-200, 200)
         self.spin_esc_y.setValue(1.0)
         self.spin_esc_y.setSuffix(" ")
         self.spin_esc_y.setSingleStep(1.0)
-        layout_transformaciones_grid.addWidget(self.spin_esc_y, 2, 3)
+        layout_escala_grid.addWidget(self.spin_esc_y, 0, 3)
 
         # EJE Z
-        layout_transformaciones_grid.addWidget(QLabel("Z:"), 2, 4)
+        layout_escala_grid.addWidget(QLabel("Z:"), 0, 4)
         self.spin_esc_z = QDoubleSpinBox()
         self.spin_esc_z.setMaximumWidth(75)
         self.spin_esc_z.setRange(-200, 200)
         self.spin_esc_z.setValue(1.0)
         self.spin_esc_z.setSuffix(" ")
         self.spin_esc_z.setSingleStep(1.0)
-        layout_transformaciones_grid.addWidget(self.spin_esc_z, 2, 5)
+        layout_escala_grid.addWidget(self.spin_esc_z, 0, 5)
 
-        layout_principal.addWidget(self.grupo_transformaciones)
+        layout_principal.addWidget(self.grupo_traslacion)
+        layout_principal.addWidget(self.grupo_rotacion)
+        layout_principal.addWidget(self.grupo_escala)
 
         self.spin_rot_x.valueChanged.connect(self.actualizar_transformacion_objeto)
         self.spin_rot_y.valueChanged.connect(self.actualizar_transformacion_objeto)

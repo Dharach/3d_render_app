@@ -19,19 +19,27 @@ class PanelOutline(QWidget):
         self.lista_objetos = QListWidget()
         self.lista_objetos.setFixedHeight(120)
 
-        self.cargar_btn = QPushButton("Cargar Objeto (.obj)")
+        layout_creacion = QGridLayout()
+        layout_creacion.setAlignment(Qt.AlignLeft)
+        self.btn_crear_luz = QPushButton("Luz")
+
+        layout_creacion.addWidget(self.btn_crear_luz,0,0)
+
+
+        layout_botones = QGridLayout()
         self.btn_limpiar = QPushButton("Limpiar Escena")
         self.btn_borrar_obj = QPushButton("Borrar Objeto")
-        self.btn_crear_luz = QPushButton("Crear Luz")
 
+        layout_botones.addWidget(self.btn_limpiar,0,0)
+        layout_botones.addWidget(self.btn_borrar_obj,0,1)
 
+        layout_principal.addLayout(layout_creacion)
         layout_principal.addWidget(self.lista_objetos)
-        layout_principal.addWidget(self.cargar_btn)
-        layout_principal.addWidget(self.btn_limpiar)
-        layout_principal.addWidget(self.btn_borrar_obj)
-        layout_principal.addWidget(self.btn_crear_luz)
+        layout_principal.addLayout(layout_botones)
 
-        self.cargar_btn.clicked.connect(self.abrir_explorador)
+
+
+
         self.btn_limpiar.clicked.connect(self.limpiar_viewport)
         self.btn_borrar_obj.clicked.connect(self.borrar_obj)
         self.btn_crear_luz.clicked.connect(self.crear_luz)
@@ -134,20 +142,38 @@ class PanelOutline(QWidget):
 
     def borrar_obj(self):
         fila_activa = self.lista_objetos.currentRow()
-        if fila_activa == -1:
-            return
-        objeto_a_borrar = self.ventana_3D.escena.pop(fila_activa)
-        nombre_modelo = objeto_a_borrar.nombre
-        todavia_se_usa = any(entidad.nombre_geo == objeto_a_borrar.nombre_geo for entidad in self.ventana_3D.escena)
 
-        if not todavia_se_usa:
-            objeto = self.ventana_3D.modelos.pop(objeto_a_borrar.nombre_geo, None)
-            if objeto is not None:
-                objeto['vao'].release()
+        if self.ventana_3D.objeto_activo.tipo == "geo":
+            nombre_ojeto = self.ventana_3D.objeto_activo.nombre
+            objeto_a_borrar = None
+            for e in self.ventana_3D.escena:
+                if e.nombre == nombre_ojeto:
+                    objeto_a_borrar = self.ventana_3D.escena.pop()
+                    break
+
+            todavia_se_usa = any(entidad.nombre_geo == objeto_a_borrar.nombre_geo for entidad in self.ventana_3D.escena)
+
+            if not todavia_se_usa:
+                objeto = self.ventana_3D.modelos.pop(objeto_a_borrar.nombre_geo, None)
+                if objeto is not None:
+                    objeto['vao'].release()
+
+
+        if self.ventana_3D.objeto_activo.tipo == "luz":
+            nombre_luz = self.ventana_3D.objeto_activo.nombre
+            objeto_a_borrar = None
+            index = 0
+            for l in self.ventana_3D.luces_escena:
+
+                if l.nombre == nombre_luz:
+                    objeto_a_borrar = self.ventana_3D.luces_escena.pop()
+
+                    break
 
         item_eliminado = self.lista_objetos.takeItem(fila_activa)
         del item_eliminado
-        self.ventana_3D.objeto_activo = None
+
+
 
 
     def limpiar_viewport(self):
