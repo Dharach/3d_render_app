@@ -58,7 +58,7 @@ class Viewport(QWindow):
         luz_2.posicion = (-4.0, 2.0, -3.0)
         luz_2.color = (0.2, 0.4, 1.0)
 
-        self.luces_escena = [luz_1,luz_2]
+        self.luces_escena = []
 
         self.camara_target = np.array([0.0, 0.0, 0.0],dtype='f4')
 
@@ -185,11 +185,14 @@ class Viewport(QWindow):
                 for i, luz in enumerate(self.luces_escena):
                     nombre_pos = f"u_luces[{i}].posicion"
                     nombre_col = f"u_luces[{i}].color"
+                    nombre_int = f"u_luces[{i}].intensidad"
 
                     if nombre_pos in self.programa:
                         self.programa[nombre_pos].value =luz.posicion
                     if nombre_col in self.programa:
                         self.programa[nombre_col].value = luz.color
+                    if nombre_int in self.programa:
+                        self.programa[nombre_int].value = luz.intensidad
 
 
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
@@ -402,6 +405,10 @@ class Viewport(QWindow):
         nuevo_material = Material(nombre_material)
         return nuevo_material
 
+    def carga_luz (self,nombre_luz):
+        nuevo_luz = Luz(nombre_luz)
+        return nuevo_luz
+
     def asignar_material_a_objeto_activo(self,nombre):
 
         self.objeto_activo.material = nombre
@@ -430,6 +437,16 @@ class Viewport(QWindow):
             "material":e.material,
             "ruta":e.ruta
         }for e in self.escena]
+
+    def obtener_luces_escena(self):
+
+        return [{
+            "nombre":l.nombre,
+            "posicion":l.posicion,
+            "color":l.color,
+            "tipo":l.tipo,
+            "intensidad":l.intensidad
+        }for l in self.luces_escena]
 
     def cargar_escena_desde_datos (self,data):
         self.escena = []
@@ -472,3 +489,10 @@ class Viewport(QWindow):
             entidad_temp.rotacion = np.array(e_data["rotacion"],dtype='f4')
             entidad_temp.ruta = ruta_geo
             self.escena.append(entidad_temp)
+
+        for l_data in data["luces"]:
+            nueva_luz = Luz(l_data["nombre"])
+            nueva_luz.posicion = l_data["posicion"]
+            nueva_luz.tipo = l_data["tipo"]
+            nueva_luz.intensidad = l_data["intensidad"]
+            self.luces_escena.append(nueva_luz)
