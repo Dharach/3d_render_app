@@ -451,6 +451,7 @@ class Viewport(QWindow):
     def cargar_escena_desde_datos (self,data):
         self.escena = []
         self.materiales = {}
+        self.luces_escena = []
         if 'materiales' in data.keys():
             for nombre, info in data["materiales"].items():
                 nuevo_mat = Material(nombre)

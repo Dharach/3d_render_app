@@ -55,9 +55,9 @@ class PanelLuces(QWidget):
 
         self.grupo_color = QGroupBox("Color")
         self.layout_color = QGridLayout(self.grupo_color)
-        self.bnt_color = QPushButton()
-        self.bnt_color.setFixedHeight(25)
-        self.layout_color.addWidget(self.bnt_color, 0, 1)
+        self.btn_color = QPushButton()
+        self.btn_color.setFixedHeight(25)
+        self.layout_color.addWidget(self.btn_color, 0, 1)
 
 
 
@@ -74,7 +74,7 @@ class PanelLuces(QWidget):
         self.spin_trans_z.valueChanged.connect(self.actualizar_posicion_luz)
 
         self.slider_intensidad.valueChanged.connect(self.actualizar_intensidad)
-        self.bnt_color.clicked.connect(self.abrir_selector_color)
+        self.btn_color.clicked.connect(self.abrir_selector_color)
 
     def actualizar_posicion_luz (self):
 
@@ -125,7 +125,7 @@ class PanelLuces(QWidget):
             g = int (color_luz[1]*255)
             b = int (color_luz[2]*255)
 
-            self.bnt_color.setStyleSheet(
+            self.btn_color.setStyleSheet(
                 f"background-color: rgb({r}, {g}, {b}); border: 1px solid #3d3d3d;")
 
     def actualizar_intensidad(self,entero):
@@ -146,7 +146,7 @@ class PanelLuces(QWidget):
         if color_seleccionado.isValid():
             objeto_activo.color = (color_seleccionado.redF(), color_seleccionado.greenF(), color_seleccionado.blueF())
 
-            self.bnt_color.setStyleSheet(f"background-color: {color_seleccionado.name()}; border: 1px solid #3d3d3d;")
+            self.btn_color.setStyleSheet(f"background-color: {color_seleccionado.name()}; border: 1px solid #3d3d3d;")
 
 
 

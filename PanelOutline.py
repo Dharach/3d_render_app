@@ -148,7 +148,8 @@ class PanelOutline(QWidget):
             objeto_a_borrar = None
             for e in self.ventana_3D.escena:
                 if e.nombre == nombre_ojeto:
-                    objeto_a_borrar = self.ventana_3D.escena.pop()
+                    objeto_a_borrar = e
+                    self.ventana_3D.escena.remove(e)
                     break
 
             todavia_se_usa = any(entidad.nombre_geo == objeto_a_borrar.nombre_geo for entidad in self.ventana_3D.escena)
@@ -166,7 +167,7 @@ class PanelOutline(QWidget):
             for l in self.ventana_3D.luces_escena:
 
                 if l.nombre == nombre_luz:
-                    objeto_a_borrar = self.ventana_3D.luces_escena.pop()
+                    self.ventana_3D.luces_escena.remove(l)
 
                     break
 
