@@ -1,5 +1,6 @@
 from PySide6.QtCore import *
 from PySide6.QtWidgets import *
+from PySide6.QtGui import *
 
 class PanelMaterials(QWidget):
 
@@ -38,48 +39,87 @@ class PanelMaterials(QWidget):
 
         layout_materials.addLayout(grid_btns_material)
 
+        self.contenedor_materiales =QStackedWidget(self)
+        panel_vacio = QLabel("Seleccionar Material")
 
 
-        grupo_mapas = QGroupBox("Mapas")
-        layout_mapas = QVBoxLayout(grupo_mapas)
-        layout_mapas.setAlignment(Qt.AlignTop)
-        grid_mapas = QGridLayout(grupo_mapas)
-        grid_mapas.setSpacing(8)
+        #Scroll Propiedades material
+        area_scroll = QScrollArea()
+        area_scroll.setWidgetResizable(True)
+        area_scroll.setFrameShape(QFrame.NoFrame)
+        area_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        area_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
-        self.btn_cargar_albedo = QPushButton("Cargar Albedo")
-        grid_mapas.addWidget(self.btn_cargar_albedo,0,0)
+        contenedor_interno = QWidget()
+        layout_interno = QVBoxLayout(contenedor_interno)
+        layout_interno.setContentsMargins(0,0,0,0)
+        layout_interno.setSpacing(15)
+        layout_interno.setAlignment(Qt.AlignTop)
 
-        self.btn_cargar_normal = QPushButton("Cargar Normal")
-        grid_mapas.addWidget(self.btn_cargar_normal, 1, 0)
+        grupo_albedo = QGroupBox("Albedo")
+        grid_albedo = QGridLayout(grupo_albedo)
+        grid_albedo.setAlignment(Qt.AlignLeft)
+        grid_albedo.setSpacing(8)
+
+        self.btn_cargar_albedo = QPushButton()
+        self.btn_cargar_albedo.setStyleSheet("")
+        self.btn_cargar_albedo.setFixedHeight(50)
+        self.btn_cargar_albedo.setFixedWidth(50)
+        grid_albedo.addWidget(self.btn_cargar_albedo,0,0)
+
+        grupo_normal = QGroupBox("Normal")
+        grid_normal = QGridLayout(grupo_normal)
+        grid_normal.setAlignment(Qt.AlignLeft)
+        grid_normal.setSpacing(8)
+
+        self.btn_cargar_normal = QPushButton()
+        self.btn_cargar_normal.setFixedWidth(50)
+        self.btn_cargar_normal.setFixedHeight(50)
+        grid_normal.addWidget(self.btn_cargar_normal, 0, 0)
 
         #Deslizado metallic
-        self.lbl_metallic = QLabel("Metallic")
+        grupo_metallic = QGroupBox("Metallic")
+        grid_metallic = QGridLayout(grupo_metallic)
+        grid_metallic.setAlignment(Qt.AlignLeft)
+        grid_metallic.setSpacing(8)
+
         self.slider_metallic = QSlider(Qt.Horizontal)
+        self.lbl_metallic = QLabel("")
         self.slider_metallic.setRange(0,100)
         self.slider_metallic.setValue(0)
         self.slider_metallic.setEnabled(False)
-        grid_mapas.addWidget(self.lbl_metallic,2,0)
-        grid_mapas.addWidget(self.slider_metallic,2,1)
 
-        self.lbl_roughness = QLabel("Roughness")
+        grid_metallic.addWidget(self.slider_metallic,0,0)
+        grid_metallic.addWidget(self.lbl_metallic,1,0)
+
+        grupo_roughness = QGroupBox("Roughness")
+        grid_roughness = QGridLayout(grupo_roughness)
+        grid_roughness.setAlignment(Qt.AlignLeft)
+        grid_roughness.setSpacing(8)
+
+        self.lbl_roughness = QLabel("")
         self.slider_roughnes = QSlider(Qt.Horizontal)
         self.slider_roughnes.setRange(0,100)
         self.slider_roughnes.setValue(50)
-        grid_mapas.addWidget(self.lbl_roughness,3,0)
-        grid_mapas.addWidget(self.slider_roughnes,3,1)
 
-        layout_mapas.addLayout(grid_mapas)
+        grid_roughness.addWidget(self.slider_roughnes,0,0)
+        grid_roughness.addWidget(self.lbl_roughness,1,0)
 
 
+        layout_interno.addWidget(grupo_albedo)
+        layout_interno.addWidget(grupo_normal)
+        layout_interno.addWidget(grupo_metallic)
+        layout_interno.addWidget(grupo_roughness)
+        area_scroll.setWidget(contenedor_interno)
+        self.contenedor_materiales.addWidget(panel_vacio)
+        self.contenedor_materiales.addWidget(area_scroll)
+        self.contenedor_materiales.setCurrentIndex(0)
         layout_principal.addWidget(grupo_materials)
-        layout_principal.addWidget(grupo_mapas)
-
-
-
+        layout_principal.addWidget(self.contenedor_materiales)
 
         self.btn_crear_material.clicked.connect(self.crear_material)
         self.btn_aplicar_material.clicked.connect(self.asignar_materia_objeto)
-        self.lista_materials.currentItemChanged.connect((self.seleccionar_material))
+        self.lista_materials.currentItemChanged.connect(self.seleccionar_material)
         self.btn_cargar_albedo.clicked.connect(self.abrir_cargar_albedo)
         self.lista_materials.itemChanged.connect(self.actualizar_nombre_objeto)
         self.btn_cargar_normal.clicked.connect(self.abrir_cargar_normal)
@@ -105,21 +145,56 @@ class PanelMaterials(QWidget):
             contador += 1
 
         material =  self.venana_3d.carga_material(nombre_material_unico)
+        self.venana_3d.material_activo = nombre_material_unico
+        self.venana_3d.materiales[nombre_material_unico] = material
         item = QListWidgetItem(nombre_material_unico)
         item.setFlags(item.flags()|Qt.ItemIsEditable)
         self.lista_materials.addItem(item)
         self.lista_materials.setCurrentRow(self.lista_materials.count()-1)
-        self.venana_3d.materiales[nombre_material_unico] = material
+
         self.slider_metallic.setEnabled(True)
 
         print(f"material creado como {nombre_material_unico}")
 
         self.btn_aplicar_material.setEnabled(True)
+        self.actualizar_contendor()
 
     def seleccionar_material(self,current):
 
         if current:
             nombre =current.text()
+            material_activo = self.venana_3d.materiales[nombre]
+
+            if material_activo.tiene_albedo and material_activo.ruta_albedo:
+                ruta_estilo = material_activo.ruta_albedo.replace("\\","/")
+                self.btn_cargar_albedo.setStyleSheet(f"""
+                        QPushButton {{
+                            background-image: url("{ruta_estilo}");
+                            background-position: center;
+                            background-repeat: no-repeat;
+                            background-size: cover;
+                            border: 1px solid #3d3d3d;
+                            border-radius: 4px;
+                        }}
+                    """)
+            else:
+                self.btn_cargar_albedo.setStyleSheet("")
+
+            if material_activo.tiene_normal and material_activo.ruta_normal:
+                ruta_estilo = material_activo.ruta_normal.replace("\\", "/")
+                self.btn_cargar_normal.setStyleSheet(f"""
+                                        QPushButton {{
+                                            background-image: url("{ruta_estilo}");
+                                            background-position: center;
+                                            background-repeat: no-repeat;
+                                            background-size: cover;
+                                            border: 1px solid #3d3d3d;
+                                            border-radius: 4px;
+                                        }}
+                                    """)
+            else:
+                self.btn_cargar_normal.setStyleSheet("")
+
             self.venana_3d.material_activo = nombre
             print (f"material activo {nombre}")
             self.slider_metallic.setEnabled(True)
@@ -140,6 +215,8 @@ class PanelMaterials(QWidget):
 
             self.slider_roughnes.blockSignals(False)
             self.lbl_roughness.blockSignals(False)
+
+            self.actualizar_contendor()
 
     def asignar_materia_objeto(self):
         if self.venana_3d.objeto_activo != None:
@@ -167,6 +244,23 @@ class PanelMaterials(QWidget):
                 material_activo.ruta_albedo =ruta_archivo
                 material_activo.tiene_albedo = True
 
+
+                ruta_estilo = ruta_archivo.replace("\\","/")
+
+                self.btn_cargar_albedo.setStyleSheet(f"""
+                            QPushButton {{
+                                background-image: url("{ruta_estilo}");
+                                background-position: center;
+                                background-repeat: no-repeat;
+                                background-size: cover;
+                                border: 1px solid #3d3d3d;
+                                border-radius: 4px;
+                                
+                            }}
+                        """)
+
+
+
     def abrir_cargar_normal(self,):
         if self.venana_3d.materiales:
             ruta_archivo , _ =QFileDialog.getOpenFileName(
@@ -181,6 +275,19 @@ class PanelMaterials(QWidget):
                 material_activo.ruta_normal = ruta_archivo
                 material_activo.tiene_normal = True
                 print (f"mapa normal {ruta_archivo} cargadado")
+
+                ruta_estilo = ruta_archivo.replace("\\","/")
+                self.btn_cargar_normal.setStyleSheet(f"""
+                    QPushButton {{
+                        background-image: url("{ruta_estilo}");
+                        background-position: center;
+                        background-repeat: no-repeat;
+                        background-size: cover;
+                        border: 1px solid #3d3d3d;
+                        border-radius: 4px; 
+                        
+                    }}
+                """)
 
     def actualizar_nombre_objeto(self,item):
 
@@ -212,4 +319,9 @@ class PanelMaterials(QWidget):
         self.venana_3d.materiales[material_activo].roughness = valor_float
 
 
+    def actualizar_contendor (self):
+        if self.venana_3d.material_activo is None:
+            self.contenedor_materiales.setCurrentIndex(0)
+        else:
+            self.contenedor_materiales.setCurrentIndex(1)
 

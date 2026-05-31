@@ -130,6 +130,27 @@ class Viewport(QWindow):
 
         self.programa['u_pos_camara'].value = self.posicion_camara
         if not self.escena == []:
+
+            num_luces_activas = len(self.luces_escena)
+            if 'u_num_luces' in self.programa:
+                self.programa['u_num_luces'].value = num_luces_activas
+
+            for i, luz in enumerate(self.luces_escena):
+                nombre_pos = f"u_luces[{i}].posicion"
+                nombre_col = f"u_luces[{i}].color"
+                nombre_int = f"u_luces[{i}].intensidad"
+
+                if nombre_pos in self.programa:
+                    self.programa[nombre_pos].value = luz.posicion
+                if nombre_col in self.programa:
+                    self.programa[nombre_col].value = luz.color
+                if nombre_int in self.programa:
+                    self.programa[nombre_int].value = luz.intensidad
+
+            self.programa['u_textura'] = 0
+            self.programa["u_normal_map"] = 1
+
+
             for entidad in self.escena:
             # 1. Recuperamos el nombre del modelo y su posición de la entidad actual
                 nombre_geo = entidad.nombre_geo
@@ -137,14 +158,15 @@ class Viewport(QWindow):
                 try:
                     if entidad.tiene_material:
                         material = self.materiales[entidad.material]
+                        self.programa['u_tiene_material'] = 1
                         if material.tiene_albedo:
                             textura = material.albedo
                             textura.use(location = 0)
-                            self.programa["u_tiene_albedo"] = 1 if material.tiene_albedo else 0
+                            self.programa["u_tiene_albedo"] = 1
 
                         elif not material.tiene_albedo:
                             self.programa["u_color_material"].write(material.color)
-                            self.programa["u_tiene_albedo"]= 1 if material.tiene_albedo else 0
+                            self.programa["u_tiene_albedo"]= 0
                         if material.tiene_normal:
                             normal = material.normal
                             normal.use(location = 1)
@@ -156,44 +178,26 @@ class Viewport(QWindow):
                         self.programa["u_metallic"].value = material.metallic
                         self.programa["u_roughness"].value = material.roughness
                     else:
+                        self.programa['u_tiene_material'] = 0
+                        self.programa['u_tiene_albedo'] = 0
+                        self.programa['u_tiene_normal'] = 0
                         self.programa["u_metallic"].value = 0.5
-                        self.programa["u_rougness"].value = 0.5
+                        self.programa["u_roughness"].value = 0.5
 
 
-                except:
-                    print("No hay textura cargada")
+                except Exception as e:
+                    print(f"Error: {e}")
 
                 if nombre_geo not in self.modelos or self.modelos[nombre_geo] is None:
                     continue
                 # 2. Calculamos su matriz de transformación
                 m_model = entidad.actualizar_matriz()
 
-
-                #entidad["ultima_m_model"] = m_model
                 self.programa['u_model'].write(m_model)
                 self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
-                self.programa['u_textura'] = 0
-                self.programa["u_normal_map"] = 1
-                self.programa['u_tiene_material'] = 1 if entidad.tiene_material else 0
+
 
                 #informacion de las luces para el shader de fragmentos
-
-                num_luces_activas = len(self.luces_escena)
-                if 'u_num_luces' in self.programa:
-                    self.programa['u_num_luces'].value = num_luces_activas
-
-                for i, luz in enumerate(self.luces_escena):
-                    nombre_pos = f"u_luces[{i}].posicion"
-                    nombre_col = f"u_luces[{i}].color"
-                    nombre_int = f"u_luces[{i}].intensidad"
-
-                    if nombre_pos in self.programa:
-                        self.programa[nombre_pos].value =luz.posicion
-                    if nombre_col in self.programa:
-                        self.programa[nombre_col].value = luz.color
-                    if nombre_int in self.programa:
-                        self.programa[nombre_int].value = luz.intensidad
-
 
                 # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
                 vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
@@ -446,6 +450,7 @@ class Viewport(QWindow):
             "color":l.color,
             "tipo":l.tipo,
             "intensidad":l.intensidad
+
         }for l in self.luces_escena]
 
     def cargar_escena_desde_datos (self,data):
@@ -496,4 +501,5 @@ class Viewport(QWindow):
             nueva_luz.posicion = l_data["posicion"]
             nueva_luz.tipo = l_data["tipo"]
             nueva_luz.intensidad = l_data["intensidad"]
+            nueva_luz.color = l_data["color"]
             self.luces_escena.append(nueva_luz)

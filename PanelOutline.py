@@ -83,6 +83,7 @@ class PanelOutline(QWidget):
 
             nuevo_elemento_escena = nuevo_elemento_dic
             self.ventana_3D.escena.append(nuevo_elemento_escena)
+            self.ventana_3D.objeto_activo = nuevo_elemento_escena
             item = QListWidgetItem(nombre_unico)
             item.setData(Qt.UserRole,nombre_unico)
             item.setData(Qt.UserRole +1,"geo")
@@ -117,11 +118,6 @@ class PanelOutline(QWidget):
                     self.ventana_3D.objeto_activo = objeto_activo
                     self.objeto_seleccionado_signal.emit(luz.tipo)
                     break
-
-
-
-
-
 
     def actualizar_nombre_objeto(self,item):
         fila = self.lista_objetos.row(item)
@@ -200,6 +196,7 @@ class PanelOutline(QWidget):
                 contador += 1
 
         luz =self.ventana_3D.carga_luz(nombre_luz_unico)
+        self.ventana_3D.objeto_activo = luz
         item = QListWidgetItem(nombre_luz_unico)
         item.setData(Qt.UserRole,nombre_luz_unico)
         item.setData(Qt.UserRole +1,"luz")
@@ -207,3 +204,4 @@ class PanelOutline(QWidget):
         self.lista_objetos.addItem(item)
         self.lista_objetos.setCurrentRow(self.lista_objetos.count() - 1)
         self.ventana_3D.luces_escena.append(luz)
+        self.objeto_seleccionado_signal.emit(luz.tipo)

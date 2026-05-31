@@ -60,11 +60,6 @@ class PanelLuces(QWidget):
         self.layout_color.addWidget(self.btn_color, 0, 1)
 
 
-
-
-
-
-
         layout_principal.addWidget(self.grupo_propiedades_luz)
         layout_principal.addWidget(grupo_intensidad)
         layout_principal.addWidget(self.grupo_color)
