@@ -17,7 +17,11 @@ uniform int u_tiene_albedo;
 uniform int u_tiene_normal;
 
 uniform float u_metallic;
+uniform sampler2D u_metallic_map;
+uniform int u_tiene_metallic_map;
 uniform float u_roughness;
+uniform sampler2D u_roughness_map;
+uniform int u_tiene_roughness_map;
 
 struct Luz{
     vec3 posicion;
@@ -94,6 +98,16 @@ void main(){
     vec3 dir_vista = normalize(u_pos_camara - v_pos_mundo);
     vec3 normal_final = normal;
 
+    float metallic_final = u_metallic;
+    if(u_tiene_metallic_map == 1){
+        metallic_final = texture(u_metallic_map,v_uv).r;
+    }
+
+    float roughness_final = u_roughness;
+    if(u_tiene_roughness_map==1){
+        roughness_final = texture(u_roughness_map,v_uv).r;
+    }
+
     if(u_tiene_normal==1 && u_tiene_material==1){
 
         vec3 normal_map = texture(u_normal_map,v_uv).rgb *2.0 - 1.0;
@@ -123,7 +137,7 @@ void main(){
 
     vec3 albedo = vec3(color_textura);
     vec3 F0 = vec3(0.04);
-    F0 = mix(F0,albedo,u_metallic);
+    F0 = mix(F0,albedo,metallic_final);
 
     vec3 iluminacion_directa_total = vec3(0.0);
 
@@ -135,9 +149,9 @@ void main(){
 
         vec3 F = fresnelSchlick(max(dot(H, dir_vista), 0.0), F0);
 
-        float D = DistributionGGX(normal_final, H, u_roughness);
+        float D = DistributionGGX(normal_final, H, roughness_final);
 
-        float G = GeometrySmith(normal_final, dir_vista, direccion_luz, u_roughness);
+        float G = GeometrySmith(normal_final, dir_vista, direccion_luz, roughness_final);
 
         vec3 numerador = D * F * G;
 
@@ -146,7 +160,7 @@ void main(){
 
         vec3 kS = F;
         vec3 kD = vec3(1.0) - kS;
-        kD *= (1.0 - u_metallic);
+        kD *= (1.0 - metallic_final);
 
         float NdotL = max(dot(normal_final, direccion_luz), 0.0);
 

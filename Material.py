@@ -12,4 +12,11 @@ class Material:
         self.ruta_normal = None
 
         self.roughness = 0.5
+        self.mapa_roughness = None
+        self.ruta_mapa_roughness = None
+        self.tiene_mapa_roughness = False
+
         self.metallic = 0.3
+        self.mapa_metallic = None
+        self.ruta_mapa_metallic = None
+        self.tiene_mapa_metallic = False

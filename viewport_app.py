@@ -149,6 +149,8 @@ class Viewport(QWindow):
 
             self.programa['u_textura'] = 0
             self.programa["u_normal_map"] = 1
+            self.programa["u_metallic_map"] = 2
+            self.programa["u_roughness_map"] = 3
 
 
             for entidad in self.escena:
@@ -175,12 +177,29 @@ class Viewport(QWindow):
                         elif not material.tiene_normal:
                             self.programa["u_tiene_normal"] = 0
 
+                        if material.tiene_mapa_metallic:
+                            mapa_metallic = material.mapa_metallic
+                            mapa_metallic.use(location = 2)
+                            self.programa["u_tiene_metallic_map"] = 1
+
+                        else:
+                            self.programa["u_tiene_metallic_map"] = 0
+
                         self.programa["u_metallic"].value = material.metallic
+
+                        if material.tiene_mapa_roughness:
+                            mapa_roughness = material.mapa_roughness
+                            mapa_roughness.use(location = 3)
+                            self.programa["u_tiene_roughness_map"] = 1
+                        else:
+                            self.programa["u_tiene_roughness_map"] = 0
                         self.programa["u_roughness"].value = material.roughness
                     else:
                         self.programa['u_tiene_material'] = 0
                         self.programa['u_tiene_albedo'] = 0
                         self.programa['u_tiene_normal'] = 0
+                        self.programa['u_tiene_metallic_map'] = 0
+                        self.programa["u_tiene_roughness_map"] = 0
                         self.programa["u_metallic"].value = 0.5
                         self.programa["u_roughness"].value = 0.5
 
@@ -426,6 +445,8 @@ class Viewport(QWindow):
             datos[nombre]={
                 "albedo_path":mat.ruta_albedo,
                 "normal_path":mat.ruta_normal,
+                "metallic_path":mat.ruta_mapa_metallic,
+                "roughness_path":mat.ruta_mapa_roughness,
                 "color":mat.color.tolist(),
             }
         return datos
@@ -475,6 +496,17 @@ class Viewport(QWindow):
                     nuevo_mat.normal = self.cargar_texturas(ruta_normal)
                     nuevo_mat.ruta_normal = ruta_normal
                     nuevo_mat.tiene_normal = True
+                ruta_metallic = info.get("metallic_path")
+                if ruta_metallic and os.path.exists(ruta_metallic):
+                    nuevo_mat.mapa_metallic = self.cargar_texturas(ruta_metallic)
+                    nuevo_mat.ruta_mapa_metallic = ruta_metallic
+                    nuevo_mat.tiene_mapa_metallic = True
+
+                ruta_roughness = info.get("roughness_path")
+                if ruta_roughness and os.path.exists(ruta_roughness):
+                    nuevo_mat.mapa_roughness = self.cargar_texturas(ruta_roughness)
+                    nuevo_mat.ruta_mapa_roughness = ruta_roughness
+                    nuevo_mat.tiene_mapa_roughness = True
 
                 self.materiales[nombre] = nuevo_mat
 

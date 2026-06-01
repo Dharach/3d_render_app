@@ -83,27 +83,36 @@ class PanelMaterials(QWidget):
         grid_metallic.setAlignment(Qt.AlignLeft)
         grid_metallic.setSpacing(8)
 
+        self.btn_cargar_metallic = QPushButton()
+        self.btn_cargar_metallic.setFixedWidth(50)
+        self.btn_cargar_metallic.setFixedHeight(50)
         self.slider_metallic = QSlider(Qt.Horizontal)
         self.lbl_metallic = QLabel("")
         self.slider_metallic.setRange(0,100)
         self.slider_metallic.setValue(0)
         self.slider_metallic.setEnabled(False)
 
-        grid_metallic.addWidget(self.slider_metallic,0,0)
-        grid_metallic.addWidget(self.lbl_metallic,1,0)
+        grid_metallic.addWidget(self.btn_cargar_metallic,0,0)
+        grid_metallic.addWidget(self.slider_metallic,1,0)
+        grid_metallic.addWidget(self.lbl_metallic,2,0)
 
         grupo_roughness = QGroupBox("Roughness")
         grid_roughness = QGridLayout(grupo_roughness)
         grid_roughness.setAlignment(Qt.AlignLeft)
         grid_roughness.setSpacing(8)
 
+
+        self.btn_cargar_roughness = QPushButton()
+        self.btn_cargar_roughness.setFixedWidth(50)
+        self.btn_cargar_roughness.setFixedHeight(50)
         self.lbl_roughness = QLabel("")
         self.slider_roughnes = QSlider(Qt.Horizontal)
         self.slider_roughnes.setRange(0,100)
         self.slider_roughnes.setValue(50)
 
-        grid_roughness.addWidget(self.slider_roughnes,0,0)
-        grid_roughness.addWidget(self.lbl_roughness,1,0)
+        grid_roughness.addWidget(self.btn_cargar_roughness,0,0)
+        grid_roughness.addWidget(self.slider_roughnes,1,0)
+        grid_roughness.addWidget(self.lbl_roughness,2,0)
 
 
         layout_interno.addWidget(grupo_albedo)
@@ -125,7 +134,9 @@ class PanelMaterials(QWidget):
         self.btn_cargar_normal.clicked.connect(self.abrir_cargar_normal)
 
         self.slider_roughnes.valueChanged.connect(self.actualizar_roughness)
+        self.btn_cargar_roughness.clicked.connect(self.abrir_cargar_roughness)
         self.slider_metallic.valueChanged.connect(self.actualizar_metallic)
+        self.btn_cargar_metallic.clicked.connect(self.abrir_cargar_metallic)
     @Slot(str)
     def resaltar_material(self,nombre_material):
         items = self.lista_materials.findItems(nombre_material,Qt.MatchExactly)
@@ -194,6 +205,36 @@ class PanelMaterials(QWidget):
                                     """)
             else:
                 self.btn_cargar_normal.setStyleSheet("")
+
+            if material_activo.tiene_mapa_metallic and material_activo.ruta_mapa_metallic:
+                ruta_estilo = material_activo.ruta_mapa_metallic.replace("\\", "/")
+                self.btn_cargar_metallic.setStyleSheet(f"""
+                                                        QPushButton {{
+                                                            background-image: url("{ruta_estilo}");
+                                                            background-position: center;
+                                                            background-repeat: no-repeat;
+                                                            background-size: cover;
+                                                            border: 1px solid #3d3d3d;
+                                                            border-radius: 4px;
+                                                        }}
+                                                    """)
+            else:
+                self.btn_cargar_metallic.setStyleSheet("")
+
+            if material_activo.tiene_mapa_roughness and material_activo.ruta_mapa_roughness:
+                ruta_estilo = material_activo.ruta_mapa_roughness.replace("\\", "/")
+                self.btn_cargar_roughness.setStyleSheet(f"""
+                                                        QPushButton {{
+                                                            background-image: url("{ruta_estilo}");
+                                                            background-position: center;
+                                                            background-repeat: no-repeat;
+                                                            background-size: cover;
+                                                            border: 1px solid #3d3d3d;
+                                                            border-radius: 4px;
+                                                        }}
+                                                    """)
+            else:
+                self.btn_cargar_roughness.setStyleSheet("")
 
             self.venana_3d.material_activo = nombre
             print (f"material activo {nombre}")
@@ -288,6 +329,61 @@ class PanelMaterials(QWidget):
                         
                     }}
                 """)
+
+    def abrir_cargar_metallic (self):
+        if self.venana_3d.materiales:
+            ruta_archivo , _ =QFileDialog.getOpenFileName(
+                self,
+                "Open File",
+                ""
+            )
+            if ruta_archivo:
+                nuevo_metallic = self.venana_3d.cargar_texturas(ruta_archivo,es_normal=False)
+                material_activo = self.venana_3d.materiales[self.venana_3d.material_activo]
+                material_activo.mapa_metallic = nuevo_metallic
+                material_activo.ruta_mapa_metallic = ruta_archivo
+                material_activo.tiene_mapa_metallic = True
+
+                ruta_estilo = ruta_archivo.replace("\\", "/")
+                self.btn_cargar_metallic.setStyleSheet(f"""
+                                   QPushButton {{
+                                       background-image: url("{ruta_estilo}");
+                                       background-position: center;
+                                       background-repeat: no-repeat;
+                                       background-size: cover;
+                                       border: 1px solid #3d3d3d;
+                                       border-radius: 4px; 
+
+                                   }}
+                               """)
+
+    def abrir_cargar_roughness(self):
+        if self.venana_3d.materiales:
+            ruta_archivo , _ =QFileDialog.getOpenFileName(
+                self,
+                "Open File",
+                ""
+            )
+            if ruta_archivo:
+                nuevo_roughness = self.venana_3d.cargar_texturas(ruta_archivo,es_normal=False)
+                material_activo = self.venana_3d.materiales[self.venana_3d.material_activo]
+                material_activo.mapa_roughness = nuevo_roughness
+                material_activo.ruta_mapa_roughness = ruta_archivo
+                material_activo.tiene_mapa_roughness = True
+
+                ruta_estilo = ruta_archivo.replace("\\", "/")
+                self.btn_cargar_roughness.setStyleSheet(f"""
+                                   QPushButton {{
+                                       background-image: url("{ruta_estilo}");
+                                       background-position: center;
+                                       background-repeat: no-repeat;
+                                       background-size: cover;
+                                       border: 1px solid #3d3d3d;
+                                       border-radius: 4px; 
+
+                                   }}
+                               """)
+
 
     def actualizar_nombre_objeto(self,item):
 
