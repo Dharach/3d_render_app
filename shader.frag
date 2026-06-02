@@ -114,7 +114,7 @@ void main(){
 
         vec3 N = normalize(v_normal);
         vec3 T = normalize(v_tangent);
-        vec3 B = cross(N,T);
+        vec3 B = cross(T,N);
         mat3 TBN = mat3(T,B,N);
 
         normal_final = normalize(TBN * normal_map);
@@ -172,7 +172,7 @@ void main(){
     }
 
     vec3 ambient = albedo * 0.15;
-    vec3 color_lineal = ambient + iluminacion_directa_total;
+    vec3 color_lineal = iluminacion_directa_total;
     vec3 color_comprimido = color_lineal / (color_lineal + vec3(1.0));
     vec3 color_final = pow(color_comprimido, vec3(1.0/2.2));
 
