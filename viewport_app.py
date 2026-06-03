@@ -4,13 +4,14 @@ import pyrr
 import math
 import trimesh
 import os
+import cv2
 
 import numpy as np
 from PySide6.QtWidgets import *
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PIL import Image
-
+from trimesh.curvature import vertex_defects
 
 from geometria import *
 from trimesh.ray.ray_pyembree import RayMeshIntersector
@@ -20,11 +21,24 @@ from Material import Material
 from Luz import Luz
 
 try:
-    with open("shader.vert", "r", encoding="utf-8") as f:
+    with open("shaders/shader.vert", "r", encoding="utf-8") as f:
         VERTEX_SHADER = f.read()
 
-    with open("shader.frag", "r", encoding="utf-8") as f:
+    with open("shaders/shader.frag", "r", encoding="utf-8") as f:
         FRAGMENT_SHADER = f.read()
+    with open("shaders/cubemap.vert","r", encoding="utf-8") as f:
+        CUBEMAP_VERTEX_SHADER = f.read()
+    with open("shaders/cubemap.frag","r", encoding="utf-8") as f:
+        CUBEMAP_FRAGMENT_SHADER = f.read()
+    with open("shaders/lut.vert","r",encoding="utf-8") as f:
+        LUT_VERTEX_SHADER = f.read()
+    with open("shaders/lut.frag","r",encoding="utf-8") as f:
+        LUT_FRAGMENT_SHADER = f.read()
+    with open("shaders/filtro_cubemap.vert","r",encoding="utf-8") as f:
+        FILTRO_VERTEX_SHADER = f.read()
+    with open("shaders/filtro_cubemap.frag","r",encoding="utf-8") as f:
+        FILTRO_FRAGMENT_SHADER = f.read()
+
 except FileNotFoundError as e:
     print(f"Error: No se encontró el archivo del shader -> {e}")
     sys.exit(1)
@@ -50,15 +64,12 @@ class Viewport(QWindow):
         self.escena = [ ]
         self.modelos = {}
         self.materiales = {}
-
-        luz_1 = Luz("Luz principal")
-        luz_1.posicion = (1.0, 4.0, 2.0)
-        luz_1.color = (1.0, 1.0, 1.0)
-        luz_2 = Luz("Luz contra")
-        luz_2.posicion = (-4.0, 2.0, -3.0)
-        luz_2.color = (0.2, 0.4, 1.0)
-
         self.luces_escena = []
+
+        self.textura_hdri_cubo = None
+        self.textura_lut = None
+        self.max_lod_hdri = 0.0
+        self.tam_cara_cubemap = 512
 
         self.camara_target = np.array([0.0, 0.0, 0.0],dtype='f4')
 
@@ -96,6 +107,11 @@ class Viewport(QWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.render_frame)
         self.timer.start(16)
+
+        if os.path.exists("sundowner_overlook_2k.hdr"):
+            self.cargar_entorno_hdr("sundowner_overlook_2k.hdr")
+        else:
+            print("Aviso: Pon un archivo 'prueba.hdr' en la carpeta para activar el entorno.")
 
     def render_frame(self):
         if not self.inicializado or not self.isExposed():return
@@ -535,3 +551,207 @@ class Viewport(QWindow):
             nueva_luz.intensidad = l_data["intensidad"]
             nueva_luz.color = l_data["color"]
             self.luces_escena.append(nueva_luz)
+
+    def proyectar_hdri_a_cubemap(self,textura_hdr_2d):
+
+        prog_proyeccion = self.ctx.program(
+            vertex_shader=CUBEMAP_VERTEX_SHADER,
+            fragment_shader=CUBEMAP_FRAGMENT_SHADER,
+        )
+
+        vertices_cubo = CUBO
+        vbo = self.ctx.buffer(vertices_cubo.tobytes())
+        vao = self.ctx.vertex_array(prog_proyeccion, [(vbo, '3f', 'in_position')])
+
+        mat_proyeccion = pyrr.matrix44.create_perspective_projection_matrix(90.0, 1.0, 0.1, 10.0, dtype='f4')
+        matrices_vista = [
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([1, 0, 0]), np.array([0, -1, 0]), dtype='f4'),
+            # +X
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([-1, 0, 0]), np.array([0, -1, 0]), dtype='f4'),
+            # -X
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, 1, 0]), np.array([0, 0, 1]), dtype='f4'),
+            # +Y
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, -1, 0]), np.array([0, 0, -1]), dtype='f4'),
+            # -Y
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, 0, 1]), np.array([0, -1, 0]), dtype='f4'),
+            # +Z
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, 0, -1]), np.array([0, -1, 0]), dtype='f4')
+            # -Z
+        ]
+
+        if "u_projection" in prog_proyeccion:
+            prog_proyeccion["u_projection"].write(mat_proyeccion.tobytes())
+        elif "u_proyeccion" in prog_proyeccion:
+            prog_proyeccion["u_proyeccion"].write(mat_proyeccion.tobytes())
+
+        textura_hdr_2d.use(location=0)
+        if "u_mapa_equirectangular" in prog_proyeccion:
+            prog_proyeccion["u_mapa_equirectangular"] = 0
+
+        viejas_dimensiones = self.ctx.viewport
+        self.ctx.viewport = (0, 0, self.tam_cara_cubemap, self.tam_cara_cubemap)
+
+        # Creamos un FBO con una textura 2D limpia para capturar el renderizado sin errores de attachment
+        textura_fbo_aux = self.ctx.texture((self.tam_cara_cubemap, self.tam_cara_cubemap), 3, dtype="f4")
+        fbo_render = self.ctx.framebuffer(color_attachments=[textura_fbo_aux])
+
+        datos_6_caras = b""
+
+        for i in range(6):
+            if "u_vista" in prog_proyeccion:
+                prog_proyeccion['u_vista'].write(matrices_vista[i].tobytes())
+            elif "u_view" in prog_proyeccion:
+                prog_proyeccion['u_view'].write(matrices_vista[i].tobytes())
+
+            fbo_render.use()
+            fbo_render.clear()
+            vao.render(mode=moderngl.TRIANGLES)
+
+            # Extraemos los bytes de la GPU y los concatenamos en el búfer de memoria
+            datos_6_caras += fbo_render.read(components=3, dtype='f4')
+
+        # Ahora sí: inicializamos la textura de cubo pasándole todos los datos binarios juntos
+        self.textura_hdri_cubo = self.ctx.texture_cube(
+            size=(self.tam_cara_cubemap, self.tam_cara_cubemap),
+            components=3,
+            data=datos_6_caras,
+            dtype="f4"
+        )
+        self.textura_hdri_cubo.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+        self.textura_hdri_cubo.build_mipmaps()
+
+        # Limpieza estricta de recursos intermedios
+        self.ctx.viewport = viejas_dimensiones
+        fbo_render.release()
+        textura_fbo_aux.release()
+        vbo.release()
+        vao.release()
+        prog_proyeccion.release()
+        print("Paso 1 completado: Cubemap nativo generado con éxito.")
+
+    def cargar_entorno_hdr(self,ruta_hdr):
+        try:
+            self.generar_brdf_lut_automatica()
+            img_data = cv2.imread(ruta_hdr,cv2.IMREAD_ANYDEPTH | cv2.IMREAD_COLOR)
+            if img_data is None:
+                print(f"Error: Nose pudo leer el archivo {ruta_hdr}")
+                return
+
+            img_data = cv2.cvtColor(img_data, cv2.COLOR_BGR2RGB)
+            img_data = cv2.flip(img_data,0)
+            img_data = cv2.cvtColor(img_data, cv2.COLOR_BGR2RGB)
+            img_data = np.ascontiguousarray(img_data, dtype=np.float32)
+
+            ancho, alto, _ = img_data.shape
+            textura_temp = self.ctx.texture(
+                size=(ancho,alto),
+                components=3,
+                data=img_data.tobytes(),
+                dtype="f4"
+            )
+            
+            self.proyectar_hdri_a_cubemap(textura_temp)
+            textura_temp.release()
+
+            self.prefiltrar_cubemap_especular()
+            print("Exito. Cubemap listo en memoria")
+        except Exception as e:
+            print(f"Error al cargar HDR: {e}")
+
+    def generar_brdf_lut_automatica(self):
+        if self.textura_lut is not None:
+            return
+        self.textura_lut = self.ctx.texture((512,512),2,dtype="f4")
+        self.textura_lut.filter = (moderngl.LINEAR,moderngl.LINEAR)
+        self.textura_lut.clamp_to_edge = True
+
+        prog_lut = self.ctx.program(
+            vertex_shader=LUT_VERTEX_SHADER,
+            fragment_shader=LUT_FRAGMENT_SHADER,
+        )
+        vertices_quad = np.array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0], dtype='f4')
+        vbo = self.ctx.buffer(vertices_quad.tobytes())
+        vao = self.ctx.vertex_array(prog_lut, [(vbo, '2f', 'in_position')])
+
+        fbo_lut = self.ctx.framebuffer(color_attachments=[self.textura_lut])
+        fbo_lut.use()
+        vao.render(mode=moderngl.TRIANGLES)
+
+        fbo_lut.release()
+        vbo.release()
+        vao.release()
+        prog_lut.release()
+
+    def prefiltrar_cubemap_especular(self):
+        prog_filtro = self.ctx.program(
+            vertex_shader=FILTRO_VERTEX_SHADER,
+            fragment_shader=FILTRO_FRAGMENT_SHADER,
+        )
+
+        vertices_cubo = CUBO
+        vbo = self.ctx.buffer(vertices_cubo.tobytes())
+        vao = self.ctx.vertex_array(prog_filtro, [(vbo, '3f', 'in_position')])
+
+        mat_proyeccion = pyrr.matrix44.create_perspective_projection_matrix(90.0, 1.0, 0.1, 10.0, dtype='f4')
+        matrices_vista = [
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([1, 0, 0]), np.array([0, -1, 0]), dtype='f4'),
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([-1, 0, 0]), np.array([0, -1, 0]), dtype='f4'),
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, 1, 0]), np.array([0, 0, 1]), dtype='f4'),
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, -1, 0]), np.array([0, 0, -1]), dtype='f4'),
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, 0, 1]), np.array([0, -1, 0]), dtype='f4'),
+            pyrr.matrix44.create_look_at(np.array([0, 0, 0]), np.array([0, 0, -1]), np.array([0, -1, 0]), dtype='f4')
+        ]
+
+        if "u_projection" in prog_filtro:
+            prog_filtro["u_projection"].write(mat_proyeccion.tobytes())
+        elif "u_proyeccion" in prog_filtro:
+            prog_filtro["u_proyeccion"].write(mat_proyeccion.tobytes())
+
+        self.textura_hdri_cubo.use(location=0)
+        if "u_cubemap_base" in prog_filtro:
+            prog_filtro["u_cubemap_base"] = 0
+
+        if "u_roughness" in prog_filtro:
+            prog_filtro['u_roughness'] = 0.2  # Un valor intermedio por defecto para el filtrado especular activo
+
+        viejas_dimensiones = self.ctx.viewport
+        self.ctx.viewport = (0, 0, self.tam_cara_cubemap, self.tam_cara_cubemap)
+
+        textura_fbo_aux = self.ctx.texture((self.tam_cara_cubemap, self.tam_cara_cubemap), 3, dtype="f4")
+        fbo_filtro = self.ctx.framebuffer(color_attachments=[textura_fbo_aux])
+
+        datos_filtrados = b""
+
+        for i in range(6):
+            if "u_vista" in prog_filtro:
+                prog_filtro['u_vista'].write(matrices_vista[i].tobytes())
+            elif "u_view" in prog_filtro:
+                prog_filtro['u_view'].write(matrices_vista[i].tobytes())
+
+            fbo_filtro.use()
+            fbo_filtro.clear()
+            vao.render(mode=moderngl.TRIANGLES)
+
+            datos_filtrados += fbo_filtro.read(components=3, dtype='f4')
+
+        # Guardamos el resultado convolucionado final sustituyendo la textura por su versión procesada
+        self.textura_hdri_cubo.release()
+        self.textura_hdri_cubo = self.ctx.texture_cube(
+            size=(self.tam_cara_cubemap, self.tam_cara_cubemap),
+            components=3,
+            data=datos_filtrados,
+            dtype="f4"
+        )
+        self.textura_hdri_cubo.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+        self.textura_hdri_cubo.build_mipmaps()
+
+        self.ctx.viewport = viejas_dimensiones
+        fbo_filtro.release()
+        textura_fbo_aux.release()
+        vbo.release()
+        vao.release()
+        prog_filtro.release()
+        print("Paso 4 completado: Mipmaps pre-filtrados con convolución GGX esférica.")
+
+
+
