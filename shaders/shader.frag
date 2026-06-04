@@ -111,7 +111,7 @@ void main(){
         metallic_final = texture(u_metallic_map,v_uv).r;
     }
 
-    float roughness_final = u_roughness;
+    float roughness_final =clamp(u_roughness,0.5,0.98);
     if(u_tiene_roughness_map==1){
         roughness_final = texture(u_roughness_map,v_uv).r;
     }
