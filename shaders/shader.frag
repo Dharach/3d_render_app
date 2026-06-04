@@ -22,6 +22,10 @@ uniform int u_tiene_metallic_map;
 uniform float u_roughness;
 uniform sampler2D u_roughness_map;
 uniform int u_tiene_roughness_map;
+uniform samplerCube u_cubemap_especular;
+uniform sampler2D u_brdf_lut;
+uniform int u_usar_ibl;
+uniform float u_max_lod;
 
 struct Luz{
     vec3 posicion;
@@ -34,6 +38,10 @@ uniform int u_num_luces;
 
 vec3 fresnelSchlick(float cosTheta, vec3 F0){
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta,0.0,1.0),5.0);
+}
+
+vec3 fresnelSlchlickRoughness(float cosTheta, vec3 F0, float roughness){
+    return F0 + (max(vec3(1.0-roughness),F0)-F0) * pow(clamp(1.0 - cosTheta,0.0,1.0),5.0);
 }
 
 float DistributionGGX(vec3 N,vec3 H, float roughness){
@@ -171,8 +179,36 @@ void main(){
 
     }
 
+    //Calculo Iluminacion Global
+    vec3 iluminacion_ambiental = vec3(0.03) * albedo;
+
+    if(u_usar_ibl == 1){
+        vec3 R = reflect(-dir_vista,normal_final);
+
+        R.y = -R.y;
+
+        vec3 F_ibl = fresnelSlchlickRoughness(max(dot(normal_final,dir_vista),0.0),F0,roughness_final);
+
+        float max_lod = u_max_lod;
+        vec3 color_prefiltrado = textureLod(u_cubemap_especular,R,roughness_final * max_lod).rgb;
+
+        vec2 brdf_coordenadas = vec2(max(dot(normal_final,dir_vista),0.0),roughness_final);
+        vec2 brdf_valores = texture(u_brdf_lut,brdf_coordenadas).rg;
+
+        vec3 especular_ibl = color_prefiltrado * (F_ibl * brdf_valores.x + brdf_valores.y);
+
+        vec3 kS_ibl = F_ibl;
+        vec3 kD_ibl = vec3(1.0) - kS_ibl;
+        kD_ibl *= (1.0 - metallic_final);
+
+        vec3 irradancia_difusa = textureLod(u_cubemap_especular,normal_final,max_lod).rgb;
+        vec3 difuso_ibl = kD_ibl * irradancia_difusa * albedo;
+
+        iluminacion_ambiental = difuso_ibl + especular_ibl;
+    }
+
     vec3 ambient = albedo * 0.15;
-    vec3 color_lineal = iluminacion_directa_total;
+    vec3 color_lineal = iluminacion_directa_total + iluminacion_ambiental;
     vec3 color_comprimido = color_lineal / (color_lineal + vec3(1.0));
     vec3 color_final = pow(color_comprimido, vec3(1.0/2.2));
 
