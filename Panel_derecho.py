@@ -4,6 +4,7 @@ from PySide6.QtWidgets import *
 from PanelOutline import PanelOutline
 from PanelDatosObjeto import PanelDatosObjeto
 from PanelLuces import PanelLuces
+from PanelEntorno import PanelEntorno
 
 
 class PanelDerecho(QWidget):
@@ -15,6 +16,7 @@ class PanelDerecho(QWidget):
         self.panel_outline = PanelOutline(self.ventana_3D)
         self.panel_datos_objeto  = PanelDatosObjeto(self.ventana_3D)
         self.panel_luces = PanelLuces(self.ventana_3D)
+        self.panel_entorno = PanelEntorno(self.ventana_3D)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.setContentsMargins(10,10,10,10)
@@ -29,6 +31,7 @@ class PanelDerecho(QWidget):
         self.contendor_propiedades.addWidget(self.panel_vacio)
         self.contendor_propiedades.addWidget(self.panel_datos_objeto)
         self.contendor_propiedades.addWidget(self.panel_luces)
+        self.contendor_propiedades.addWidget(self.panel_entorno)
 
         self.contendor_propiedades.setCurrentIndex(0)
 
@@ -66,6 +69,11 @@ class PanelDerecho(QWidget):
         elif tipo == "luz":
             self.contendor_propiedades.setCurrentIndex(2)
             self.panel_luces.actualizar_interfaz()
+
+        elif tipo == "entorno":
+            self.contendor_propiedades.setCurrentIndex(3)
+            self.panel_entorno.actualizar_interfaz()
+
 
 
 

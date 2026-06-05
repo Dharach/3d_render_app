@@ -1,6 +1,7 @@
 import numpy as np
 from PySide6.QtWidgets import *
 from PySide6.QtCore import *
+from Sky import Sky
 
 class PanelOutline(QWidget):
     objeto_seleccionado_signal = Signal(str)
@@ -25,6 +26,9 @@ class PanelOutline(QWidget):
 
         layout_creacion.addWidget(self.btn_crear_luz,0,0)
 
+        self.btn_crear_sky = QPushButton("Sky")
+        layout_creacion.addWidget(self.btn_crear_sky,0,1)
+
 
         layout_botones = QGridLayout()
         self.btn_limpiar = QPushButton("Limpiar Escena")
@@ -32,6 +36,8 @@ class PanelOutline(QWidget):
 
         layout_botones.addWidget(self.btn_limpiar,0,0)
         layout_botones.addWidget(self.btn_borrar_obj,0,1)
+
+
 
         layout_principal.addLayout(layout_creacion)
         layout_principal.addWidget(self.lista_objetos)
@@ -43,6 +49,7 @@ class PanelOutline(QWidget):
         self.btn_limpiar.clicked.connect(self.limpiar_viewport)
         self.btn_borrar_obj.clicked.connect(self.borrar_obj)
         self.btn_crear_luz.clicked.connect(self.crear_luz)
+        self.btn_crear_sky.clicked.connect(self.abrir_cargar_hdr)
 
         self.lista_objetos.currentRowChanged.connect(self.cambiar_objeto_seleccionado)
         self.lista_objetos.itemChanged.connect(self.actualizar_nombre_objeto)
@@ -119,6 +126,12 @@ class PanelOutline(QWidget):
                     self.objeto_seleccionado_signal.emit(luz.tipo)
                     break
 
+        elif self.ventana_3D.entornos[item.text()].tipo == "entorno":
+            objeto_activo = self.ventana_3D.entornos[item.text()]
+            self.ventana_3D.objeto_activo = objeto_activo
+            self.objeto_seleccionado_signal.emit(objeto_activo.tipo)
+
+
     def actualizar_nombre_objeto(self,item):
         fila = self.lista_objetos.row(item)
         if fila != -1:
@@ -135,12 +148,22 @@ class PanelOutline(QWidget):
                     if luz.nombre == nombre:
                         luz.nombre = nuevo_nombre
 
+            elif self.ventana_3D.objeto_activo.tipo == "entorno":
+                nuevo_nombre = item.text()
+                nombre_anterior = self.ventana_3D.objeto_activo.nombre
+
+                entorno = self.ventana_3D.entornos.pop(nombre_anterior)
+                entorno.nombre = nuevo_nombre
+                self.ventana_3D.entornos[nuevo_nombre] = entorno
+
+
 
     def borrar_obj(self):
         fila_activa = self.lista_objetos.currentRow()
 
-        if self.ventana_3D.objeto_activo.tipo == "geo":
+        if self.ventana_3D.escena and self.ventana_3D.objeto_activo.tipo == "geo":
             nombre_ojeto = self.ventana_3D.objeto_activo.nombre
+            self.ventana_3D.objeto_activo = None
             objeto_a_borrar = None
             for e in self.ventana_3D.escena:
                 if e.nombre == nombre_ojeto:
@@ -156,7 +179,7 @@ class PanelOutline(QWidget):
                     objeto['vao'].release()
 
 
-        if self.ventana_3D.objeto_activo.tipo == "luz":
+        elif self.ventana_3D.luces_escena and self.ventana_3D.objeto_activo.tipo == "luz":
             nombre_luz = self.ventana_3D.objeto_activo.nombre
             objeto_a_borrar = None
             index = 0
@@ -166,6 +189,14 @@ class PanelOutline(QWidget):
                     self.ventana_3D.luces_escena.remove(l)
 
                     break
+        elif self.ventana_3D.entornos and self.ventana_3D.objeto_activo.tipo == "entorno":
+            nombre_entorno = self.ventana_3D.objeto_activo.nombre
+            entorno_a_borrar = self.ventana_3D.entornos.pop(nombre_entorno, None)
+            if entorno_a_borrar:
+                entorno_a_borrar.textura_hdr_2d.release()
+                entorno_a_borrar.textura_hdri_cubo.release()
+                if self.ventana_3D.entorno_activo is not None and entorno_a_borrar.nombre == self.ventana_3D.entorno_activo.nombre:
+                    self.ventana_3D.entorno_activo= None
 
         item_eliminado = self.lista_objetos.takeItem(fila_activa)
         del item_eliminado
@@ -174,16 +205,9 @@ class PanelOutline(QWidget):
 
 
     def limpiar_viewport(self):
-        for nombre_modelo, vao in self.ventana_3D.modelos.items():
-            if vao is not None:
-                # vao.release() destruye el VertexArray y sus buffers asociados en ModernGL
-                vao['vao'].release()
+        self.ventana_3D.limpiar_escena()
 
-        self.ventana_3D.escena.clear()
-        self.ventana_3D.modelos.clear()
         self.lista_objetos.clear()
-        self.ventana_3D.objeto_activo = None
-
         self.objeto_seleccionado_signal.emit(None)
 
     def crear_luz(self):
@@ -205,3 +229,30 @@ class PanelOutline(QWidget):
         self.lista_objetos.setCurrentRow(self.lista_objetos.count() - 1)
         self.ventana_3D.luces_escena.append(luz)
         self.objeto_seleccionado_signal.emit(luz.tipo)
+
+    def abrir_cargar_hdr (self):
+        ruta_hdr = "assets/hdr/studio_small_02_2k.hdr"
+        nombre_entorno = "Sky"
+        contador = 1
+        nombre_entorno_unico = nombre_entorno
+        while nombre_entorno_unico in self.ventana_3D.entornos:
+            nombre_entorno_unico = f"{nombre_entorno}_{contador}"
+            contador += 1
+
+
+
+        nuevo_entorno = Sky(nombre_entorno_unico,None,ruta_hdr)
+        self.ventana_3D.cargar_nuevo_entorno(ruta_hdr,nuevo_entorno)
+        if self.ventana_3D.entorno_activo is None:
+            self.ventana_3D.entorno_activo = nuevo_entorno
+            nuevo_entorno.activo = True
+        self.ventana_3D.objeto_activo = nuevo_entorno
+
+
+        self.ventana_3D.entornos[nombre_entorno_unico] = nuevo_entorno
+        item = QListWidgetItem(nombre_entorno_unico)
+        item.setFlags(item.flags() | Qt.ItemIsEditable)
+        self.lista_objetos.addItem(item)
+        self.lista_objetos.setCurrentRow(self.lista_objetos.count() - 1)
+        self.objeto_seleccionado_signal.emit(nuevo_entorno.tipo)
+

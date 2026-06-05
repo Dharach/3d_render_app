@@ -74,7 +74,8 @@ class MainApp(QMainWindow):
             datos = {
                 "materiales":self.ventana_3D.obtener_datos_materiales(),
                 "escena":self.ventana_3D.obtener_datos_escena(),
-                "luces":self.ventana_3D.obtener_luces_escena()
+                "luces":self.ventana_3D.obtener_luces_escena(),
+                "entornos":self.ventana_3D.obtener_datos_entorno()
             }
             with open(ruta_archivo,'w') as f:
                 json.dump(datos,f)
@@ -117,6 +118,11 @@ class MainApp(QMainWindow):
             item.setData(Qt.UserRole,l.nombre)
             item.setData(Qt.UserRole +1,l.tipo)
             item.setFlags(item.flags()|Qt.ItemIsEditable)
+            self.panel_derecho.panel_outline.lista_objetos.addItem(item)
+
+        for nombre in self.ventana_3D.entornos.keys():
+            item = QListWidgetItem(nombre)
+            item.setFlags(item.flags() | Qt.ItemIsEditable)
             self.panel_derecho.panel_outline.lista_objetos.addItem(item)
 
 

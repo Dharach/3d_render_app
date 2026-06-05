@@ -136,8 +136,8 @@ class PanelDatosObjeto(QWidget):
                 break
 
         rot_x = self.spin_rot_x.value()
-        rot_y = self.spin_rot_y.value()
-        rot_z = self.spin_rot_z.value()
+        rot_y = self.spin_rot_z.value()
+        rot_z = self.spin_rot_y.value()
 
         trans_x = self.spin_trans_x.value()
         trans_y = self.spin_trans_y.value()

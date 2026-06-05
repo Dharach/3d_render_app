@@ -26,6 +26,8 @@ uniform samplerCube u_cubemap_especular;
 uniform sampler2D u_brdf_lut;
 uniform int u_usar_ibl;
 uniform float u_max_lod;
+uniform float u_brillo_hdr;
+uniform mat3 u_rot_hdr;
 
 struct Luz{
     vec3 posicion;
@@ -111,7 +113,7 @@ void main(){
         metallic_final = texture(u_metallic_map,v_uv).r;
     }
 
-    float roughness_final =clamp(u_roughness,0.5,0.98);
+    float roughness_final =clamp(u_roughness,0.05,0.98);
     if(u_tiene_roughness_map==1){
         roughness_final = texture(u_roughness_map,v_uv).r;
     }
@@ -186,11 +188,13 @@ void main(){
         vec3 R = reflect(-dir_vista,normal_final);
 
         R.y = -R.y;
+        vec3 R_rotado = u_rot_hdr * R;
+        vec3 N_rotada = u_rot_hdr * normal_final;
 
         vec3 F_ibl = fresnelSlchlickRoughness(max(dot(normal_final,dir_vista),0.0),F0,roughness_final);
 
         float max_lod = u_max_lod;
-        vec3 color_prefiltrado = textureLod(u_cubemap_especular,R,roughness_final * max_lod).rgb;
+        vec3 color_prefiltrado = textureLod(u_cubemap_especular,R_rotado,roughness_final * max_lod).rgb;
 
         vec2 brdf_coordenadas = vec2(max(dot(normal_final,dir_vista),0.0),roughness_final);
         vec2 brdf_valores = texture(u_brdf_lut,brdf_coordenadas).rg;
@@ -201,10 +205,10 @@ void main(){
         vec3 kD_ibl = vec3(1.0) - kS_ibl;
         kD_ibl *= (1.0 - metallic_final);
 
-        vec3 irradancia_difusa = textureLod(u_cubemap_especular,normal_final,max_lod).rgb;
+        vec3 irradancia_difusa = textureLod(u_cubemap_especular,N_rotada,max_lod).rgb;
         vec3 difuso_ibl = kD_ibl * irradancia_difusa * albedo;
 
-        iluminacion_ambiental = difuso_ibl + especular_ibl;
+        iluminacion_ambiental = (difuso_ibl + especular_ibl) * u_brillo_hdr;
     }
 
     vec3 ambient = albedo * 0.15;
