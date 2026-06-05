@@ -30,9 +30,14 @@ uniform float u_brillo_hdr;
 uniform mat3 u_rot_hdr;
 
 struct Luz{
+    int tipo;
     vec3 posicion;
+    vec3 direccion;
     vec3 color;
     float intensidad;
+
+    float corte_interno;
+    float corte_externo;
 };
 #define MAX_LUCES 4
 uniform Luz u_luces[MAX_LUCES];
@@ -152,8 +157,27 @@ void main(){
     vec3 iluminacion_directa_total = vec3(0.0);
 
     for (int i=0; i<u_num_luces;i++){
+        vec3 direccion_luz;
+        float atenuacion = 1.0;
 
-        vec3 direccion_luz = normalize(u_luces[i].posicion - v_pos_mundo);
+        if (u_luces[i].tipo ==2){
+            vec3 vector_luz = u_luces[i].posicion - v_pos_mundo;
+            float distacia = length(vector_luz);
+            direccion_luz = normalize(vector_luz);
+
+            atenuacion = 1.0 / (1.0 + 0.09 * distancia + 0.032 * (distancia * distancia));
+
+            vec3 dir_foco_normalizada = normalize(u_luces[i].direccion);
+            float theta = dot(-direccion_luz,dir_foco_normalizada);
+            float epsilon = u_luces[i].corte_interno - u_luces[i].corte_externo;
+            float intensidad_cono = clamp((theta - u_luces[i].corte_externo)/epsilon,0.0,1.0);
+
+            atenuacion *= intensidad_cono;
+
+        }
+        else {
+            direccion_luz = normalize(u_luces[i].posicion - v_pos_mundo);
+        }
 
         vec3 H = normalize(direccion_luz + dir_vista);
 
