@@ -140,6 +140,8 @@ class Viewport(QWindow):
                 nombre_pos = f"u_luces[{i}].posicion"
                 nombre_col = f"u_luces[{i}].color"
                 nombre_int = f"u_luces[{i}].intensidad"
+                nombre_tipo = f"u_luces[{i}].tipo"
+
 
                 if nombre_pos in self.programa:
                     self.programa[nombre_pos].value = luz.posicion
@@ -147,6 +149,25 @@ class Viewport(QWindow):
                     self.programa[nombre_col].value = luz.color
                 if nombre_int in self.programa:
                     self.programa[nombre_int].value = luz.intensidad
+                if nombre_tipo in self.programa:
+                    self.programa[nombre_tipo].value = 1
+
+                if getattr(luz, 'tipo', 2) == 2:
+                    if f"u_luces[{i}].direccion" in self.programa:
+                        # Si tu clase Luz no tiene dirección, apuntamos hacia abajo por defecto
+                        dir_foco = getattr(luz, 'direccion', [0.0, -1.0, -0.2])
+                        self.programa[f"u_luces[{i}].direccion"].value = dir_foco
+
+                    if f"u_luces[{i}].corte_interno" in self.programa:
+                        ang_int = getattr(luz, 'corte_interno', 5.0)
+                        self.programa[f"u_luces[{i}].corte_interno"].value = math.cos(math.radians(ang_int))
+
+                    if f"u_luces[{i}].corte_externo" in self.programa:
+                        ang_ext = getattr(luz, 'corte_externo', 8.0)
+                        self.programa[f"u_luces[{i}].corte_externo"].value = math.cos(math.radians(ang_ext))
+
+
+
 
             self.programa['u_textura'] = 0
             self.programa["u_normal_map"] = 1

@@ -162,7 +162,7 @@ void main(){
 
         if (u_luces[i].tipo ==2){
             vec3 vector_luz = u_luces[i].posicion - v_pos_mundo;
-            float distacia = length(vector_luz);
+            float distancia = length(vector_luz);
             direccion_luz = normalize(vector_luz);
 
             atenuacion = 1.0 / (1.0 + 0.09 * distancia + 0.032 * (distancia * distancia));
@@ -176,7 +176,9 @@ void main(){
 
         }
         else {
+            float distancia = length(u_luces[i].posicion - v_pos_mundo);
             direccion_luz = normalize(u_luces[i].posicion - v_pos_mundo);
+            atenuacion = 1.0 / (1.0 + 0.09 * distancia + 0.032 * (distancia * distancia));
         }
 
         vec3 H = normalize(direccion_luz + dir_vista);
@@ -201,7 +203,7 @@ void main(){
 
         vec3 difuso = (kD *albedo/3.14159265359);
 
-        iluminacion_directa_total +=u_luces[i].intensidad*( (difuso + specular) * u_luces[i].color *NdotL);
+        iluminacion_directa_total +=u_luces[i].intensidad*atenuacion*( (difuso + specular) * u_luces[i].color *NdotL);
 
     }
 
