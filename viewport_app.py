@@ -18,7 +18,7 @@ from trimesh.ray.ray_pyembree import RayMeshIntersector
 from PySide6.QtCore import Signal,Slot
 from entidad import Entidad
 from Material import Material
-from Luz import Luz
+from Luz import *
 from Sky import Sky
 
 try:
@@ -140,7 +140,7 @@ class Viewport(QWindow):
                 nombre_pos = f"u_luces[{i}].posicion"
                 nombre_col = f"u_luces[{i}].color"
                 nombre_int = f"u_luces[{i}].intensidad"
-                nombre_tipo = f"u_luces[{i}].tipo"
+
 
 
                 if nombre_pos in self.programa:
@@ -149,22 +149,37 @@ class Viewport(QWindow):
                     self.programa[nombre_col].value = luz.color
                 if nombre_int in self.programa:
                     self.programa[nombre_int].value = luz.intensidad
-                if nombre_tipo in self.programa:
-                    self.programa[nombre_tipo].value = 1
 
-                if getattr(luz, 'tipo', 2) == 2:
+                if getattr(luz,'tipo_luz')== 1:
+
+                    if f"u_luces[{i}].tipo" in self.programa:
+                        self.programa[f"u_luces[{i}].tipo"].value = luz.tipo_luz
+
+
+                elif getattr(luz, 'tipo_luz') == 2:
+
+                    if f"u_luces[{i}].tipo" in self.programa:
+                        self.programa[f"u_luces[{i}].tipo"].value = luz.tipo_luz
                     if f"u_luces[{i}].direccion" in self.programa:
                         # Si tu clase Luz no tiene dirección, apuntamos hacia abajo por defecto
-                        dir_foco = getattr(luz, 'direccion', [0.0, -1.0, -0.2])
-                        self.programa[f"u_luces[{i}].direccion"].value = dir_foco
+
+                        self.programa[f"u_luces[{i}].direccion"].value = luz.direccion
 
                     if f"u_luces[{i}].corte_interno" in self.programa:
-                        ang_int = getattr(luz, 'corte_interno', 5.0)
-                        self.programa[f"u_luces[{i}].corte_interno"].value = math.cos(math.radians(ang_int))
+                        cos_externo = math.cos(math.radians(luz.corte_externo))
+                        ang_int = getattr(luz, 'corte_interno')
+                        cos_interno = 1.0 - (luz.corte_interno* (1.0-cos_externo))
+                        self.programa[f"u_luces[{i}].corte_interno"].value = cos_interno
 
                     if f"u_luces[{i}].corte_externo" in self.programa:
-                        ang_ext = getattr(luz, 'corte_externo', 8.0)
+                        ang_ext = getattr(luz, 'corte_externo')
                         self.programa[f"u_luces[{i}].corte_externo"].value = math.cos(math.radians(ang_ext))
+
+                elif getattr(luz,"tipo_luz")==3:
+                    if f"u_luces[{i}].tipo" in self.programa:
+                        self.programa[f"u_luces[{i}].tipo"].value = luz.tipo_luz
+                    if f"u_luces[{i}].direccion" in self.programa:
+                        self.programa[f"u_luces[{i}].direccion"].value = luz.direccion
 
 
 
@@ -485,7 +500,7 @@ class Viewport(QWindow):
         return nuevo_material
 
     def carga_luz (self,nombre_luz):
-        nuevo_luz = Luz(nombre_luz)
+        nuevo_luz = LuzPuntual(nombre_luz)
         return nuevo_luz
 
     def asignar_material_a_objeto_activo(self,nombre):
@@ -534,15 +549,43 @@ class Viewport(QWindow):
         }for e in self.escena]
 
     def obtener_luces_escena(self):
+        for l in self.luces_escena:
+            if l.tipo_luz == 1:
+                return [{
+                    "nombre":l.nombre,
+                    "posicion":l.posicion,
+                    "color":l.color,
+                    "tipo":l.tipo,
+                    "intensidad":l.intensidad,
+                    "tipo_luz":l.tipo_luz
+                }]
+            elif l.tipo_luz == 2:
+                return [{
+                    "nombre": l.nombre,
+                    "posicion": l.posicion,
+                    "color": l.color,
+                    "tipo": l.tipo,
+                    "intensidad": l.intensidad,
+                    "tipo_luz": l.tipo_luz,
+                    "rotacion":l.rotacion.tolist(),
+                    "corte_interno":l.corte_interno,
+                    "corte_externo":l.corte_externo,
+                    "direccion":l.direccion.tolist()
 
-        return [{
-            "nombre":l.nombre,
-            "posicion":l.posicion,
-            "color":l.color,
-            "tipo":l.tipo,
-            "intensidad":l.intensidad
+                }]
+            elif l.tipo_luz == 3:
+                return [{
+                    "nombre": l.nombre,
+                    "posicion": l.posicion,
+                    "color": l.color,
+                    "tipo": l.tipo,
+                    "intensidad": l.intensidad,
+                    "tipo_luz": l.tipo_luz,
+                    "rotacion":l.rotacion.tolist(),
+                    "direccion":l.direccion.tolist()
+                }]
 
-        }for l in self.luces_escena]
+
 
     def cargar_escena_desde_datos (self,data):
 
@@ -599,12 +642,35 @@ class Viewport(QWindow):
                 self.escena.append(entidad_temp)
         if "luces" in data.keys():
             for l_data in data["luces"]:
-                nueva_luz = Luz(l_data["nombre"])
-                nueva_luz.posicion = l_data["posicion"]
-                nueva_luz.tipo = l_data["tipo"]
-                nueva_luz.intensidad = l_data["intensidad"]
-                nueva_luz.color = l_data["color"]
-                self.luces_escena.append(nueva_luz)
+                if l_data["tipo_luz"] == 1:
+                    nueva_luz = LuzPuntual(l_data["nombre"])
+                    nueva_luz.posicion = l_data["posicion"]
+                    nueva_luz.tipo = l_data["tipo"]
+                    nueva_luz.intensidad = l_data["intensidad"]
+                    nueva_luz.color = l_data["color"]
+                    nueva_luz.tipo_luz = l_data["tipo_luz"]
+                elif l_data["tipo_luz"] == 2:
+                    nueva_luz = LuzFoco(l_data["nombre"])
+                    nueva_luz.posicion = l_data["posicion"]
+                    nueva_luz.tipo = l_data["tipo"]
+                    nueva_luz.intensidad = l_data["intensidad"]
+                    nueva_luz.color = l_data["color"]
+                    nueva_luz.tipo_luz = l_data["tipo_luz"]
+                    nueva_luz.rotacion =np.array(l_data["rotacion"],dtype='f4')
+                    nueva_luz.direccion = np.array(l_data["direccion"],dtype='f4')
+                    nueva_luz.corte_interno = l_data["corte_interno"]
+                    nueva_luz.corte_externo = l_data["corte_externo"]
+                elif l_data["tipo_luz"] == 3:
+                    nueva_luz = LuzDireccional(l_data["nombre"])
+                    nueva_luz.posicion = l_data["posicion"]
+                    nueva_luz.tipo = l_data["tipo"]
+                    nueva_luz.intensidad = l_data["intensidad"]
+                    nueva_luz.color = l_data["color"]
+                    nueva_luz.tipo_luz = l_data["tipo_luz"]
+                    nueva_luz.rotacion = np.array(l_data["rotacion"],dtype='f4')
+                    nueva_luz.direccion = np.array(l_data["direccion"],dtype='f4')
+
+            self.luces_escena.append(nueva_luz)
         if "entornos" in data.keys():
             for nombre, info in data["entornos"].items():
                 textura = None

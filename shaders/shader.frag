@@ -164,21 +164,29 @@ void main(){
             vec3 vector_luz = u_luces[i].posicion - v_pos_mundo;
             float distancia = length(vector_luz);
             direccion_luz = normalize(vector_luz);
+            float corte_interno_final = u_luces[i].corte_interno;
+            float corte_externo_final = u_luces[i].corte_externo;
+
 
             atenuacion = 1.0 / (1.0 + 0.09 * distancia + 0.032 * (distancia * distancia));
 
             vec3 dir_foco_normalizada = normalize(u_luces[i].direccion);
             float theta = dot(-direccion_luz,dir_foco_normalizada);
-            float epsilon = u_luces[i].corte_interno - u_luces[i].corte_externo;
+            float epsilon = corte_interno_final - u_luces[i].corte_externo;
+
             float intensidad_cono = clamp((theta - u_luces[i].corte_externo)/epsilon,0.0,1.0);
 
             atenuacion *= intensidad_cono;
 
         }
-        else {
+        else if (u_luces[i].tipo ==1) {
             float distancia = length(u_luces[i].posicion - v_pos_mundo);
             direccion_luz = normalize(u_luces[i].posicion - v_pos_mundo);
             atenuacion = 1.0 / (1.0 + 0.09 * distancia + 0.032 * (distancia * distancia));
+        }
+        else if (u_luces[i].tipo ==3){
+            direccion_luz = normalize((-u_luces[i].direccion));
+            atenuacion = 1.0;
         }
 
         vec3 H = normalize(direccion_luz + dir_vista);
