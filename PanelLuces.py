@@ -28,7 +28,7 @@ class PanelLucesBase(QWidget):
 
         self.contenedor_interno = QWidget()
         self.layout_interno = QVBoxLayout(self.contenedor_interno)
-        self.layout_interno.setContentsMargins(0, 0, 0, 0)
+        self.layout_interno.setContentsMargins(10, 10, 10, 10)
         self.layout_interno.setSpacing(15)
         self.layout_interno.setAlignment(Qt.AlignTop)
 

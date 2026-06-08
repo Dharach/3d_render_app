@@ -63,6 +63,7 @@ class Viewport(QWindow):
         formato = QSurfaceFormat()
         formato.setVersion(3,3)
         formato.setProfile(QSurfaceFormat.CoreProfile)
+        formato.setDepthBufferSize(24)
 
         self.setSurfaceType(QWindow.OpenGLSurface)
         self.setFormat(formato)

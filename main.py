@@ -1,4 +1,7 @@
 import sys
+import qdarktheme
+
+
 from PySide6.QtWidgets import QApplication
 
 from MainApp import MainApp
@@ -8,10 +11,9 @@ from MainApp import MainApp
 if __name__ == '__main__':
     app = QApplication(sys.argv)
 
+    app.setStyleSheet(qdarktheme.load_stylesheet("dark"))
     mainApp = MainApp()
     mainApp.show()
-    ventana = MainApp()
-    ventana.show()
     sys.exit(app.exec())
 
 
