@@ -2,6 +2,7 @@
 in vec3 in_position;
 in vec3 in_normal;
 in vec2 in_uv;
+in vec3 in_tangent;
 
 
 out vec3 v_normal;
@@ -21,9 +22,10 @@ void main (){
     v_pos_mundo = pos_mundo.xyz;
     v_uv = vec2(in_uv.x*2,in_uv.y*4);
 
+    mat3 m_normal = mat3(transpose(inverse(u_model)));
     v_normal = mat3(transpose(inverse(u_model))) * in_normal;
 
-    vec3 T = normalize(vec3(u_model*vec4(1.0,0.0,0.0,0.0)));
+    vec3 T = normalize(m_normal * in_tangent);
     v_tangent = normalize(T - dot(T, v_normal) * v_normal);
 
     gl_Position = u_projection * u_view * pos_mundo;

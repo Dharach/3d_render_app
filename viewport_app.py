@@ -422,10 +422,12 @@ class Viewport(QWindow):
 
                     # 2. Empaquetamos los datos según el resultado
                     if tiene_uv:
+                        tangentes = self.calcular_tangentes(malla)
+
                         # Formato completo: Posición (3f), Normal (3f), UVs (2f)
-                        datos_vram = np.hstack((malla.vertices, malla.vertex_normals, malla.visual.uv)).astype('f4')
-                        formato_layout = '3f 3f 2f'
-                        atributos = ('in_position', 'in_normal', 'in_uv')
+                        datos_vram = np.hstack((malla.vertices, malla.vertex_normals, malla.visual.uv,tangentes)).astype('f4')
+                        formato_layout = '3f 3f 2f 3f'
+                        atributos = ('in_position', 'in_normal', 'in_uv','in_tangent')
                     else:
                         # Formato seguro sin texturas: Posición (3f), Normal (3f)
                         datos_vram = np.hstack((malla.vertices, malla.vertex_normals)).astype('f4')
@@ -753,3 +755,32 @@ class Viewport(QWindow):
             print("Exito. Cubemap listo en memoria")
         except Exception as e:
             print(f"Error al cargar HDR: {e}")
+
+    def calcular_tangentes(self,malla):
+        # 1. Obtener posiciones y UVs de cada triángulo
+        f = malla.faces
+        v0, v1, v2 = malla.vertices[f[:, 0]], malla.vertices[f[:, 1]], malla.vertices[f[:, 2]]
+        uv0, uv1, uv2 = malla.visual.uv[f[:, 0]], malla.visual.uv[f[:, 1]], malla.visual.uv[f[:, 2]]
+
+        # 2. Calcular vectores de borde en el espacio 3D y espacio UV
+        edge1, edge2 = v1 - v0, v2 - v0
+        duv1, duv2 = uv1 - uv0, uv2 - uv0
+
+        # 3. Resolver la ecuación de la tangente para cada cara de golpe
+        r = 1.0 / (duv1[:, 0] * duv2[:, 1] - duv1[:, 1] * duv2[:, 0] + 1e-10)
+        tangentes_caras = ((edge1 * duv2[:, 1, None] - edge2 * duv1[:, 1, None]) * r[:, None]).astype('f4')
+
+        # 4. Acumular las tangentes en los vértices correspondientes
+        tangentes_vertices = np.zeros_like(malla.vertices, dtype='f4')
+        np.add.at(tangentes_vertices, f[:, 0], tangentes_caras)
+        np.add.at(tangentes_vertices, f[:, 1], tangentes_caras)
+        np.add.at(tangentes_vertices, f[:, 2], tangentes_caras)
+
+        # 5. Ortogonalizar con respecto a la normal (Gram-Schmidt vectorizado)
+        n = malla.vertex_normals
+        t = tangentes_vertices
+        t_proyectada = t - np.sum(t * n, axis=1, keepdims=True) * n
+
+        # Normalizar de forma segura para evitar divisiones por cero
+        normas = np.linalg.norm(t_proyectada, axis=1, keepdims=True)
+        return np.where(normas > 0, t_proyectada / normas, np.array([1.0, 0.0, 0.0], dtype='f4'))

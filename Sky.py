@@ -23,7 +23,7 @@ with open("shaders/filtro_cubemap.frag", "r", encoding="utf-8") as f:
 class Sky():
     _textura_lut_compartida = None
 
-    def __init__(self, nombre, textura_hdr,ruta_hdr,tam_cara=512):
+    def __init__(self, nombre, textura_hdr,ruta_hdr,tam_cara=2048):
         self.nombre = nombre
         self.tam_cara = tam_cara
         self.textura_hdr_2d = textura_hdr

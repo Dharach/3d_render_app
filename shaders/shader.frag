@@ -61,13 +61,13 @@ float DistributionGGX(vec3 N,vec3 H, float roughness){
     float denom = (NdotH2 *(a2-1.0)+1.0);
     denom = 3.14159265359 * denom * denom;
 
-    return nom / max(denom,0.000001 );
+    return nom / denom;
 }
 
 float GeometrySchlickGGX(float NdotV,float roughness){
 
     float r = (roughness + 1.0);
-    float k = (r*r) / 8.0;
+    float k = (r*r) / 2.0;
 
     float nom = NdotV;
     float denom = NdotV * (1.0 -k) + k;
@@ -118,7 +118,7 @@ void main(){
         metallic_final = texture(u_metallic_map,v_uv).r;
     }
 
-    float roughness_final =clamp(u_roughness,0.05,0.98);
+    float roughness_final =clamp(u_roughness,0.04,0.98);
     if(u_tiene_roughness_map==1){
         roughness_final = texture(u_roughness_map,v_uv).r;
     }
@@ -228,7 +228,7 @@ void main(){
         vec3 F_ibl = fresnelSlchlickRoughness(max(dot(normal_final,dir_vista),0.0),F0,roughness_final);
 
         float max_lod = u_max_lod;
-        vec3 color_prefiltrado = textureLod(u_cubemap_especular,R_rotado,roughness_final * max_lod).rgb;
+        vec3 color_prefiltrado = textureLod(u_cubemap_especular,R_rotado,roughness_final * max_lod*2.0).rgb;
 
         vec2 brdf_coordenadas = vec2(max(dot(normal_final,dir_vista),0.0),roughness_final);
         vec2 brdf_valores = texture(u_brdf_lut,brdf_coordenadas).rg;
