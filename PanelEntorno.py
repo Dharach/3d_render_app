@@ -48,7 +48,8 @@ class PanelEntorno(QWidget):
         self.grid_sky.addWidget(self.lbl_brillo,)
         self.slider_brillo = QSlider(Qt.Horizontal)
         self.slider_brillo.setMinimum(0)
-        self.slider_brillo.setMaximum(100)
+        self.slider_brillo.setMaximum(10000)
+        self.slider_brillo.setSingleStep(1)
         self.grid_sky.addWidget(self.slider_brillo,)
 
         self.layout_rotacion = QHBoxLayout()
@@ -99,7 +100,7 @@ class PanelEntorno(QWidget):
         self.box_rotacion.blockSignals(False)
 
     def actualizar_brillo(self,entero):
-        numero_float = float(entero)
+        numero_float = float(entero)/1000.0
         nombre_entorno = self.ventana_3d.objeto_activo.nombre
         self.ventana_3d.entornos[nombre_entorno].brillo = numero_float
 
