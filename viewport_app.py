@@ -27,6 +27,11 @@ try:
 
     with open("shaders/shader.frag", "r", encoding="utf-8") as f:
         FRAGMENT_SHADER = f.read()
+    with open("shaders/shadow.vert","r",encoding="utf-8") as f:
+        SOMBRA_VERTEX_SHADER = f.read()
+    with open("shaders/shadow.frag", "r", encoding="utf-8") as f:
+        SOMBRA_FRAGMENT_SHADER = f.read()
+
 
 
 except FileNotFoundError as e:
@@ -83,9 +88,16 @@ class Viewport(QWindow):
 
         self.ctx.enable(moderngl.DEPTH_TEST)
 
+        self.shadow_size = 2048
+        self.shadow_depth_text = self.ctx.depth_texture((self.shadow_size, self.shadow_size))
+        self.shadow_depth_text.repeat_x = False
+        self.shadow_depth_text.repeat_y = False
+        self.shadow_fbo = self.ctx.framebuffer(depth_attachment=self.shadow_depth_text)
+
+
         #Inicializar archivos de Shaders
         self.programa = self.ctx.program(vertex_shader=VERTEX_SHADER,fragment_shader=FRAGMENT_SHADER)
-
+        self.programa_sombras = self.ctx.program(vertex_shader=SOMBRA_VERTEX_SHADER,fragment_shader=SOMBRA_FRAGMENT_SHADER)
         self.inicializado = True
 
         self.timer = QTimer(self)
@@ -103,11 +115,6 @@ class Viewport(QWindow):
 
         ancho = int(self.width() * self.devicePixelRatio())
         alto = int(self.height() * self.devicePixelRatio())
-        self.ctx.screen.use()
-
-        self.ctx.viewport = (0, 0, ancho, alto)
-
-        self.ctx.clear(0.1,0.1,0.1)
 
         #matriz de proyeccion
         self.m_projection = pyrr.matrix44.create_perspective_projection(45,ancho/alto,1.0,100.0).astype('f4')
@@ -116,22 +123,35 @@ class Viewport(QWindow):
         cam_y = self.radio * math.sin(self.elevacion)
         cam_z = self.radio * math.cos(self.elevacion) * math.cos(self.azimut)
 
-
         #matriz vista
         self.posicion_camara = np.array([cam_x, cam_y, cam_z],dtype='f4')+self.camara_target
-
-        vector_arriba = [0.0, 1.0, 0.0]
 
         vector_up = np.array([0.0, 1.0, 0.0], dtype='f4')
 
         self.m_view = pyrr.matrix44.create_look_at(self.posicion_camara,self.camara_target,vector_up).astype('f4')
 
-
         self.programa['u_view'].write(self.m_view)
         self.programa['u_projection'].write(self.m_projection)
-
         self.programa['u_pos_camara'].value = self.posicion_camara
-        if not self.escena == []:
+        self.shadow_fbo.use()
+
+        self.ctx.enable(moderngl.DEPTH_TEST)
+
+        for l in self.luces_escena:
+
+
+            if l.tipo_luz == 3:
+
+                if 'u_light_space_matrix' in self.programa_sombras:
+                    self.programa_sombras['u_light_space_matrix'].write(l.mat_espacio_luz.tobytes())
+                self.dibujar_escena(self.programa_sombras, es_pase_sombras=True)
+
+
+        self.ctx.screen.use()
+        self.ctx.viewport = (0, 0, ancho, alto)
+        self.ctx.clear(0.1, 0.1, 0.1)
+
+        if self.escena:
 
             num_luces_activas = len(self.luces_escena)
             if 'u_num_luces' in self.programa:
@@ -141,8 +161,6 @@ class Viewport(QWindow):
                 nombre_pos = f"u_luces[{i}].posicion"
                 nombre_col = f"u_luces[{i}].color"
                 nombre_int = f"u_luces[{i}].intensidad"
-
-
 
                 if nombre_pos in self.programa:
                     self.programa[nombre_pos].value = luz.posicion
@@ -177,10 +195,15 @@ class Viewport(QWindow):
                         self.programa[f"u_luces[{i}].corte_externo"].value = math.cos(math.radians(ang_ext))
 
                 elif getattr(luz,"tipo_luz")==3:
+
                     if f"u_luces[{i}].tipo" in self.programa:
                         self.programa[f"u_luces[{i}].tipo"].value = luz.tipo_luz
                     if f"u_luces[{i}].direccion" in self.programa:
                         self.programa[f"u_luces[{i}].direccion"].value = luz.direccion
+                    slot = 8 + i
+                    self.shadow_depth_text.use(slot)
+                    self.programa[f'u_luces[{i}].light_space_matrix'].write(luz.mat_espacio_luz.tobytes())
+                    self.programa[f'u_luces[{i}].shadow_map'].value = slot
 
 
 
@@ -195,93 +218,23 @@ class Viewport(QWindow):
             if 'u_brdf_lut' in self.programa:
                 self.programa['u_brdf_lut'] = 5
 
-
-            for entidad in self.escena:
-            # 1. Recuperamos el nombre del modelo y su posición de la entidad actual
-                nombre_geo = entidad.nombre_geo
-
-                try:
-                    if entidad.tiene_material:
-                        material = self.materiales[entidad.material]
-                        self.programa['u_tiene_material'] = 1
-                        if material.tiene_albedo:
-                            textura = material.albedo
-                            textura.use(location = 0)
-                            self.programa["u_tiene_albedo"] = 1
-
-                        elif not material.tiene_albedo:
-                            self.programa["u_color_material"].write(material.color)
-                            self.programa["u_tiene_albedo"]= 0
-                        if material.tiene_normal:
-                            normal = material.normal
-                            normal.use(location = 1)
-                            self.programa["u_tiene_normal"] = 1
-
-                        elif not material.tiene_normal:
-                            self.programa["u_tiene_normal"] = 0
-
-                        if material.tiene_mapa_metallic:
-                            mapa_metallic = material.mapa_metallic
-                            mapa_metallic.use(location = 2)
-                            self.programa["u_tiene_metallic_map"] = 1
-
-                        else:
-                            self.programa["u_tiene_metallic_map"] = 0
-
-                        self.programa["u_metallic"].value = material.metallic
-
-                        if material.tiene_mapa_roughness:
-                            mapa_roughness = material.mapa_roughness
-                            mapa_roughness.use(location = 3)
-                            self.programa["u_tiene_roughness_map"] = 1
-                        else:
-                            self.programa["u_tiene_roughness_map"] = 0
-                        self.programa["u_roughness"].value = material.roughness
-                    else:
-                        self.programa['u_tiene_material'] = 0
-                        self.programa['u_tiene_albedo'] = 0
-                        self.programa['u_tiene_normal'] = 0
-                        self.programa['u_tiene_metallic_map'] = 0
-                        self.programa["u_tiene_roughness_map"] = 0
-                        self.programa["u_metallic"].value = 0.5
-                        self.programa["u_roughness"].value = 0.5
+            if self.entorno_activo and self.entorno_activo.inicializado:
+                self.entorno_activo.vincular(self.programa)
+                max_lod = float(math.log2(self.entorno_activo.tam_cara))
+                rad = self.entorno_activo.rotacion
+                mat_rot_hdr = pyrr.Matrix33.from_y_rotation(rad, dtype='f4')
+                if 'u_rot_hdr' in self.programa:
+                    self.programa['u_rot_hdr'].write(mat_rot_hdr.tobytes())
+                if 'u_max_lod' in self.programa:
+                    self.programa['u_max_lod'].value = max_lod
+                if 'u_brillo_hdr' in self.programa:
+                    self.programa['u_brillo_hdr'].value = self.entorno_activo.brillo
+            else:
+                if 'u_usar_ibl' in self.programa:
+                    self.programa['u_usar_ibl'] = 0
 
 
-                except Exception as e:
-                    print(f"Error: {e}")
-
-                if nombre_geo not in self.modelos or self.modelos[nombre_geo] is None:
-                    continue
-
-                if self.entorno_activo and self.entorno_activo.inicializado:
-                    self.entorno_activo.vincular(self.programa)
-                    max_lod = float(math.log2(self.entorno_activo.tam_cara))
-                    rad = self.entorno_activo.rotacion
-                    mat_rot_hdr = pyrr.Matrix33.from_y_rotation(rad,dtype='f4')
-                    if 'u_rot_hdr' in self.programa:
-                        self.programa[u'u_rot_hdr'].write(mat_rot_hdr.tobytes())
-                    if 'u_max_lod' in self.programa:
-                        self.programa['u_max_lod'].value = max_lod
-                    if 'u_brillo_hdr'in self.programa:
-                        self.programa['u_brillo_hdr'].value = self.entorno_activo.brillo
-                else:
-                    if 'u_usar_ibl' in self.programa:
-                        self.programa['u_usar_ibl'] = 0
-                # 2. Calculamos su matriz de transformación
-                m_model = entidad.actualizar_matriz()
-
-                self.programa['u_model'].write(m_model)
-                self.programa["u_color"].write(np.array([1.0,0.4,0.2],dtype='f4'))
-
-
-                #informacion de las luces para el shader de fragmentos
-
-                # 3. Buscamos el VAO correspondiente en nuestro diccionario y lo pintamos
-                vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
-                vao_a_dibujar.render(mode=moderngl.TRIANGLES)
-
-
-
+        self.dibujar_escena(self.programa,es_pase_sombras=False)
         self.contexto_gl.swapBuffers(self)
 
     def mousePressEvent(self, event:QMouseEvent):
@@ -440,6 +393,17 @@ class Viewport(QWindow):
                     indices_caras = malla.faces.astype('i4')
                     ibo = self.ctx.buffer(indices_caras.tobytes())
 
+                    #Vao para sombras
+                    datos_vetices = malla.vertices
+                    datos_vram = np.hstack(datos_vetices, dtype='f4')
+                    vbo_sombras = self.ctx.buffer(datos_vram.tobytes())
+
+                    vao_sombra = self.ctx.vertex_array(
+                        self.programa_sombras,
+                        [(vbo_sombras, '3f', 'in_position')],
+                        ibo
+                    )
+
 
                     # 3. Creamos el VAO pasándole el 'index_buffer' al final
                     vao = self.ctx.vertex_array(
@@ -450,7 +414,8 @@ class Viewport(QWindow):
 
                     self.modelos[nombre_objeto] = {"vao": vao,
                                                    "intersector": intersector,
-                                                   "malla": malla}
+                                                   "malla": malla,
+                                                   "vao_sombras":vao_sombra}
                     nueva_entidad = Entidad(nombre_objeto,nombre_unico)
 
                     print(f"Modelo '{ruta_archivo}' cargado e indexado con éxito.")
@@ -784,3 +749,66 @@ class Viewport(QWindow):
         # Normalizar de forma segura para evitar divisiones por cero
         normas = np.linalg.norm(t_proyectada, axis=1, keepdims=True)
         return np.where(normas > 0, t_proyectada / normas, np.array([1.0, 0.0, 0.0], dtype='f4'))
+
+    def dibujar_escena (self, programa,es_pase_sombras = False):
+        for entidad in self.escena:
+            nombre_geo = entidad.nombre_geo
+            if nombre_geo not in self.modelos or self.modelos[nombre_geo] is None:
+                continue
+            m_model = entidad.actualizar_matriz()
+
+            if 'u_model' in programa:
+                programa['u_model'].write(m_model)
+
+            if es_pase_sombras:
+                vao_sombra = self.modelos[nombre_geo]['vao_sombras']
+                vao_sombra.render(moderngl.TRIANGLES)
+            else:
+                if entidad.tiene_material:
+                    material = self.materiales[entidad.material]
+                    programa['u_tiene_material'] = 1
+                    if material.tiene_albedo:
+                        textura = material.albedo
+                        textura.use(location=0)
+                        programa["u_tiene_albedo"] = 1
+
+                    elif not material.tiene_albedo:
+                        programa["u_color_material"].write(material.color)
+                        programa["u_tiene_albedo"] = 0
+                    if material.tiene_normal:
+                        normal = material.normal
+                        normal.use(location=1)
+                        programa["u_tiene_normal"] = 1
+
+                    elif not material.tiene_normal:
+                        programa["u_tiene_normal"] = 0
+
+                    if material.tiene_mapa_metallic:
+                        mapa_metallic = material.mapa_metallic
+                        mapa_metallic.use(location=2)
+                        programa["u_tiene_metallic_map"] = 1
+
+                    else:
+                        programa["u_tiene_metallic_map"] = 0
+
+                    programa["u_metallic"].value = material.metallic
+
+                    if material.tiene_mapa_roughness:
+                        mapa_roughness = material.mapa_roughness
+                        mapa_roughness.use(location=3)
+                        programa["u_tiene_roughness_map"] = 1
+                    else:
+                        programa["u_tiene_roughness_map"] = 0
+                    programa["u_roughness"].value = material.roughness
+                else:
+                    programa['u_tiene_material'] = 0
+                    programa['u_tiene_albedo'] = 0
+                    programa['u_tiene_normal'] = 0
+                    programa['u_tiene_metallic_map'] = 0
+                    programa["u_tiene_roughness_map"] = 0
+                    programa["u_metallic"].value = 0.5
+                    programa["u_roughness"].value = 0.5
+
+                vao_a_dibujar = self.modelos.get(nombre_geo)['vao']
+                vao_a_dibujar.render(mode=moderngl.TRIANGLES)
+

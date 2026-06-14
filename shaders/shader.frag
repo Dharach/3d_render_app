@@ -38,10 +38,38 @@ struct Luz{
 
     float corte_interno;
     float corte_externo;
+    sampler2D shadow_map;
+    mat4 light_space_matrix;
 };
 #define MAX_LUCES 4
 uniform Luz u_luces[MAX_LUCES];
 uniform int u_num_luces;
+
+float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_space_matrix,sampler2D u_shadow_map) {
+    // 1. Transformamos la posición del mundo al espacio de la pantalla de la luz
+    vec4 pos_espacio_luz = u_light_space_matrix * vec4(pos_mundo, 1.0);
+
+    // 2. Pasamos de coordenadas homogéneas [-1, 1] a rango de textura [0, 1]
+    vec3 coord_proyectadas = pos_espacio_luz.xyz / pos_espacio_luz.w;
+    coord_proyectadas = coord_proyectadas * 0.5 + 0.5;
+
+    // Si el objeto está fuera del mapa de la luz, no hay sombra
+    if(coord_proyectadas.z > 1.0) return 0.0;
+
+    // 3. Obtenemos la profundidad más cercana guardada por la luz
+    float prof_mas_cercana = texture(u_shadow_map, coord_proyectadas.xy).r;
+
+    // 4. Profundidad real de este píxel respecto a la luz
+    float prof_actual = coord_proyectadas.z;
+
+    // 5. Aplicamos un pequeño 'bias' dinámico basado en el ángulo para evitar el "Shadow Acne" (las rayas raras)
+    float bias = max(0.005 * (1.0 - dot(normal, dir_luz)), 0.0005);
+
+    // Comprobamos si la profundidad actual es mayor que la más cercana (si es así, está tapado = sombra)
+    float sombra = (prof_actual - bias) > prof_mas_cercana  ? 1.0 : 0.0;
+
+    return sombra;
+}
 
 vec3 fresnelSchlick(float cosTheta, vec3 F0){
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta,0.0,1.0),5.0);
@@ -156,9 +184,11 @@ void main(){
 
     vec3 iluminacion_directa_total = vec3(0.0);
 
+
     for (int i=0; i<u_num_luces;i++){
         vec3 direccion_luz;
         float atenuacion = 1.0;
+        float factor_sombra = 0.0;
 
         if (u_luces[i].tipo ==2){
             vec3 vector_luz = u_luces[i].posicion - v_pos_mundo;
@@ -187,6 +217,7 @@ void main(){
         else if (u_luces[i].tipo ==3){
             direccion_luz = normalize((-u_luces[i].direccion));
             atenuacion = 1.0;
+            factor_sombra = CalcularSombra(v_pos_mundo,normal_final,direccion_luz,u_luces[i].light_space_matrix,u_luces[i].shadow_map);
         }
 
         vec3 H = normalize(direccion_luz + dir_vista);
@@ -211,7 +242,8 @@ void main(){
 
         vec3 difuso = (kD *albedo/3.14159265359);
 
-        iluminacion_directa_total +=u_luces[i].intensidad*atenuacion*( (difuso + specular) * u_luces[i].color *NdotL);
+
+        iluminacion_directa_total +=(u_luces[i].intensidad*atenuacion*( (difuso + specular) * u_luces[i].color *NdotL))*(1.0- factor_sombra);
 
     }
 
