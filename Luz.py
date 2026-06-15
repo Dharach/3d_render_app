@@ -9,7 +9,7 @@ class LuzBase:
         self.color = (1.0,1.0,1.0)
         self.tipo ="luz"
         self.intensidad = 1
-        self.shadow_depth_text = None
+        self.textura_sombra = None
 
 class LuzPuntual(LuzBase):
     def __init__(self,nombre):
@@ -51,17 +51,27 @@ class LuzDireccional(LuzBase):
         self.direccion = np.array([0.0,0.0,-1.0],dtype='f4')
         self.rotacion = np.array([0.0, 0.0, 0.0], dtype='f4')
 
+
         self.mat_espacio_luz = pyrr.matrix44.create_identity()
         self.crear_mat_luz()
 
     def crear_mat_luz(self):
+
+        rango = 10.0
+        res_mapa_sombra = 2048.0
+        world_texel_size = (rango * 2.0)/ res_mapa_sombra
         dir_luz_norm = self.direccion/np.linalg.norm(self.direccion)
 
         pos_luz = - dir_luz_norm * 20
+
+        pos_luz[0]= math.floor(pos_luz[0]/world_texel_size)*world_texel_size
+        pos_luz[1]= math.floor(pos_luz[1]/world_texel_size)*world_texel_size
+        pos_luz[2]= math.floor(pos_luz[2]/world_texel_size)*world_texel_size
+
         mat_vista_luz = pyrr.matrix44.create_look_at(pos_luz,np.array([0.0,0.0,0.0],dtype='f4'),np.array([0.0,1.0,0.0],dtype='f4'))
 
         mat_proyeccion_luz = pyrr.matrix44.create_orthogonal_projection_matrix(
-            -20.0,20.0,-20.0,20.0,0.1,40.0,dtype='f4'
+            -rango,rango,-rango,rango,0.1,30.0,dtype='f4'
         )
         self.mat_espacio_luz = pyrr.matrix44.multiply(mat_vista_luz,mat_proyeccion_luz).astype('f4')
 

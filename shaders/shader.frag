@@ -45,9 +45,21 @@ struct Luz{
 uniform Luz u_luces[MAX_LUCES];
 uniform int u_num_luces;
 
+vec2 poissonDisk[16] = vec2[](
+    vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725),
+    vec2(-0.094184101, -0.92938870), vec2(0.34495938, 0.29387760),
+    vec2(-0.91588581, 0.45771432), vec2(-0.81544232, -0.87922457),
+    vec2(-0.38277543, 0.27676845), vec2(0.97484398, 0.75648379),
+    vec2(0.44323325, -0.97511554), vec2(0.53742981, -0.47373420),
+    vec2(-0.26496911, -0.41893023), vec2(0.79197514, 0.19090188),
+    vec2(-0.24188840, 0.99706507), vec2(-0.81409955, 0.91437590),
+    vec2(0.19984126, 0.78641367), vec2(0.14383161, -0.14100790)
+);
+
 float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_space_matrix,sampler2D u_shadow_map) {
 
-    vec4 pos_espacio_luz = u_light_space_matrix * vec4(pos_mundo, 1.0);
+    vec3 pos_desplazada = pos_mundo + normal * 0.005;
+    vec4 pos_espacio_luz = u_light_space_matrix * vec4(pos_desplazada, 1.0);
 
     vec3 coord_proyectadas = pos_espacio_luz.xyz / pos_espacio_luz.w;
     coord_proyectadas = coord_proyectadas * 0.5 + 0.5;
@@ -57,21 +69,30 @@ float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_spac
 
     float prof_mas_cercana = texture(u_shadow_map, coord_proyectadas.xy).r;
     float prof_actual = coord_proyectadas.z;
-    float bias = max(0.0009 * (1.0 - dot(normal, dir_luz)), 0.00009);
+    float cosTheta = clamp(dot(normal,dir_luz),0.0,1.0);
+    float bias = max(0.001 * (1.0 - cosTheta), 0.001);
 
     float sombra = 0.0;
-    vec2 texelSize = 1.0 / vec2(textureSize(u_shadow_map,0));
-    for(int x = -1; x <= 1; ++x) {
-        for(int y = -1; y <= 1; ++y) {
-            float pcfDepth = texture(u_shadow_map, coord_proyectadas.xy + vec2(x, y) * texelSize).r;
-            sombra += (prof_actual - bias) > pcfDepth ? 1.0 : 0.0;
-        }
+
+    float radio_suavizado =( 0.001 * (1.0 + (coord_proyectadas.z - prof_mas_cercana) * 0.05));
+    float rotacion = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float s = sin(rotacion);
+    float c = cos(rotacion);
+    mat2 rot = mat2(c, -s, s, c);
+    for(int x = 0; x < 16; x++) {
+
+        float pcfDepth = texture(u_shadow_map, coord_proyectadas.xy + rot* poissonDisk[x]*radio_suavizado).r;
+        sombra += smoothstep(pcfDepth - 0.005, pcfDepth + 0.005, prof_actual - bias);
+
     }
 
+    return  sombra / 16.0;
+    //Flitro bilateral
 
 
 
-    return sombra / 9.0;
+
+
 }
 
 vec3 fresnelSchlick(float cosTheta, vec3 F0){
