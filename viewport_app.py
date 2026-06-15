@@ -133,9 +133,11 @@ class Viewport(QWindow):
         self.programa['u_view'].write(self.m_view)
         self.programa['u_projection'].write(self.m_projection)
         self.programa['u_pos_camara'].value = self.posicion_camara
-        self.shadow_fbo.use()
 
+        self.shadow_fbo.use()
+        self.shadow_fbo.clear()
         self.ctx.enable(moderngl.DEPTH_TEST)
+
 
         for l in self.luces_escena:
 

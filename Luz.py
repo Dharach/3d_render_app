@@ -57,11 +57,11 @@ class LuzDireccional(LuzBase):
     def crear_mat_luz(self):
         dir_luz_norm = self.direccion/np.linalg.norm(self.direccion)
 
-        pos_luz = dir_luz_norm * 10.0
+        pos_luz = - dir_luz_norm * 20
         mat_vista_luz = pyrr.matrix44.create_look_at(pos_luz,np.array([0.0,0.0,0.0],dtype='f4'),np.array([0.0,1.0,0.0],dtype='f4'))
 
         mat_proyeccion_luz = pyrr.matrix44.create_orthogonal_projection_matrix(
-            -5.0,5.0,-5.0,5.0,0.1,100.0,dtype='f4'
+            -20.0,20.0,-20.0,20.0,0.1,40.0,dtype='f4'
         )
         self.mat_espacio_luz = pyrr.matrix44.multiply(mat_vista_luz,mat_proyeccion_luz).astype('f4')
 
@@ -78,4 +78,6 @@ class LuzDireccional(LuzBase):
 
         self.direccion = np.array(direccion_rot,dtype='f4')
         self.direccion /= np.linalg.norm(self.direccion)
+
+        self.crear_mat_luz()
 
