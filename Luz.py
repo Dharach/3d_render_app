@@ -53,7 +53,7 @@ class LuzDireccional(LuzBase):
 
 
         self.mat_espacio_luz = pyrr.matrix44.create_identity()
-        self.crear_mat_luz()
+
 
     def crear_mat_luz(self):
 

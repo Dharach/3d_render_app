@@ -208,7 +208,7 @@ class Viewport(QWindow):
                     if f"u_luces[{i}].direccion" in self.programa:
                         self.programa[f"u_luces[{i}].direccion"].value = luz.direccion
                     slot = 8 + i
-                    self.shadow_depth_text.use(slot)
+                    luz.textura_sombra.use(slot)
                     self.programa[f'u_luces[{i}].light_space_matrix'].write(luz.mat_espacio_luz.tobytes())
                     self.programa[f'u_luces[{i}].shadow_map'].value = slot
 
@@ -644,6 +644,7 @@ class Viewport(QWindow):
                     nueva_luz.tipo_luz = l_data["tipo_luz"]
                     nueva_luz.rotacion = np.array(l_data["rotacion"],dtype='f4')
                     nueva_luz.direccion = np.array(l_data["direccion"],dtype='f4')
+                    nueva_luz.crear_mat_luz()
 
             self.luces_escena.append(nueva_luz)
         if "entornos" in data.keys():

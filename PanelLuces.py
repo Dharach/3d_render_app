@@ -227,6 +227,7 @@ class PanelLucesBase(QWidget):
                     nueva_direccional.posicion = luz_antigua.posicion
                     nueva_direccional.intensidad = luz_antigua.intensidad
                     nueva_direccional.color = luz_antigua.color
+                    nueva_direccional.crear_mat_luz()
 
                     if hasattr(luz_antigua,"direccion"):
                         nueva_direccional.direccion = luz_antigua.direccion

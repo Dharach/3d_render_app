@@ -41,9 +41,10 @@ struct Luz{
     sampler2D shadow_map;
     mat4 light_space_matrix;
 };
-#define MAX_LUCES 4
-uniform Luz u_luces[MAX_LUCES];
 uniform int u_num_luces;
+#define MAX_LUCES 4
+
+uniform Luz u_luces[MAX_LUCES];
 
 vec2 poissonDisk[16] = vec2[](
     vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725),
@@ -241,7 +242,7 @@ void main(){
         else if (u_luces[i].tipo ==3){
             direccion_luz = normalize((-u_luces[i].direccion));
             atenuacion = 1.0;
-            factor_sombra += CalcularSombra(v_pos_mundo,normal_final,direccion_luz,u_luces[i].light_space_matrix,u_luces[i].shadow_map);
+            factor_sombra = CalcularSombra(v_pos_mundo,normal_final,direccion_luz,u_luces[i].light_space_matrix,u_luces[i].shadow_map);
         }
 
         vec3 H = normalize(direccion_luz + dir_vista);
