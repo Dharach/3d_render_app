@@ -10,7 +10,7 @@ class LuzBase:
         self.tipo ="luz"
         self.intensidad = 1
         self.textura_sombra = None
-
+        self.shadow_fbo = None
 class LuzPuntual(LuzBase):
     def __init__(self,nombre):
         super().__init__(nombre,tipo_id=1)

@@ -89,10 +89,7 @@ class Viewport(QWindow):
         self.ctx.enable(moderngl.DEPTH_TEST)
 
         self.shadow_size = 4096
-        self.shadow_depth_text = self.ctx.depth_texture((self.shadow_size, self.shadow_size))
-        self.shadow_depth_text.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        self.shadow_depth_text.repeat_x = False
-        self.shadow_depth_text.repeat_y = False
+
 
 
 
@@ -143,11 +140,14 @@ class Viewport(QWindow):
 
             if l.tipo_luz == 3:
                 if l.textura_sombra is None:
-                    l.textura_sombra = self.shadow_depth_text
-                    self.shadow_fbo = self.ctx.framebuffer(depth_attachment=l.textura_sombra)
+                    l.textura_sombra =  self.ctx.depth_texture((self.shadow_size, self.shadow_size))
+                    l.textura_sombra.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                    l.textura_sombra.repeat_x = False
+                    l.textura_sombra.repeat_y = False
+                    l.shadow_fbo = self.ctx.framebuffer(depth_attachment=l.textura_sombra)
 
-                self.shadow_fbo.use()
-                self.shadow_fbo.clear()
+                l.shadow_fbo.use()
+                l.shadow_fbo.clear()
                 self.ctx.enable(moderngl.DEPTH_TEST)
                 if 'u_light_space_matrix' in self.programa_sombras:
                     self.programa_sombras['u_light_space_matrix'].write(l.mat_espacio_luz.tobytes())
