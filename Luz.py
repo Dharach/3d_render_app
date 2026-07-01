@@ -11,6 +11,7 @@ class LuzBase:
         self.intensidad = 1
         self.textura_sombra = None
         self.shadow_fbo = None
+        self.mat_espacio_luz = pyrr.matrix44.create_identity()
 class LuzPuntual(LuzBase):
     def __init__(self,nombre):
         super().__init__(nombre,tipo_id=1)
@@ -25,6 +26,8 @@ class LuzFoco(LuzBase):
         self.angulo_x = 0.0
         self.angulo_y = 0.0
         self.direccion = np.array([0.0,0.0,-0.1],dtype='f4')
+
+
 
 
 
@@ -43,6 +46,23 @@ class LuzFoco(LuzBase):
         self.direccion /= np.linalg.norm(self.direccion)
 
 
+    def  crear_mat_luz(self):
+        #creacion de la matriz de la luz para la proyeccion de sombras
+        fov_grados = self.corte_externo * 2.0
+        aspecto = 1.0
+
+        mat_proj_luz = pyrr.matrix44.create_perspective_projection(fov_grados,aspecto,3,100.0,dtype='f4')
+        target = self.posicion + self.direccion
+        up_vector = np.array([0.0,1.0,0.0],dtype='f4')
+
+        if abs (self.direccion[1]) > 0.99:
+            up_vector = np.array([0.0,0.0,-1.0],dtype='f4')
+
+        mat_vista_luz = pyrr.matrix44.create_look_at(self.posicion,target,up_vector,dtype='f4')
+
+        self.mat_espacio_luz = pyrr.matrix44.multiply(mat_vista_luz,mat_proj_luz).astype('f4')
+
+
 
 
 class LuzDireccional(LuzBase):
@@ -52,7 +72,7 @@ class LuzDireccional(LuzBase):
         self.rotacion = np.array([0.0, 0.0, 0.0], dtype='f4')
 
 
-        self.mat_espacio_luz = pyrr.matrix44.create_identity()
+
 
 
     def crear_mat_luz(self):
@@ -71,7 +91,7 @@ class LuzDireccional(LuzBase):
         mat_vista_luz = pyrr.matrix44.create_look_at(pos_luz,np.array([0.0,0.0,0.0],dtype='f4'),np.array([0.0,1.0,0.0],dtype='f4'))
 
         mat_proyeccion_luz = pyrr.matrix44.create_orthogonal_projection_matrix(
-            -rango,rango,-rango,rango,0.1,30.0,dtype='f4'
+            -rango,rango,-rango,rango,0.1,100.0,dtype='f4'
         )
         self.mat_espacio_luz = pyrr.matrix44.multiply(mat_vista_luz,mat_proyeccion_luz).astype('f4')
 
@@ -89,5 +109,5 @@ class LuzDireccional(LuzBase):
         self.direccion = np.array(direccion_rot,dtype='f4')
         self.direccion /= np.linalg.norm(self.direccion)
 
-        self.crear_mat_luz()
+
 

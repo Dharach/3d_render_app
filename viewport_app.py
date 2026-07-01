@@ -138,7 +138,7 @@ class Viewport(QWindow):
         for l in self.luces_escena:
 
 
-            if l.tipo_luz == 3:
+            if l.tipo_luz == 3 or l.tipo_luz==2:
                 if l.textura_sombra is None:
                     l.textura_sombra =  self.ctx.depth_texture((self.shadow_size, self.shadow_size))
                     l.textura_sombra.filter = (moderngl.LINEAR, moderngl.LINEAR)
@@ -146,6 +146,7 @@ class Viewport(QWindow):
                     l.textura_sombra.repeat_y = False
                     l.shadow_fbo = self.ctx.framebuffer(depth_attachment=l.textura_sombra)
 
+                l.crear_mat_luz()
                 l.shadow_fbo.use()
                 l.shadow_fbo.clear()
                 self.ctx.enable(moderngl.DEPTH_TEST)
@@ -200,7 +201,10 @@ class Viewport(QWindow):
                     if f"u_luces[{i}].corte_externo" in self.programa:
                         ang_ext = getattr(luz, 'corte_externo')
                         self.programa[f"u_luces[{i}].corte_externo"].value = math.cos(math.radians(ang_ext))
-
+                    slot = 8 + i
+                    luz.textura_sombra.use(slot)
+                    self.programa[f'u_luces[{i}].light_space_matrix'].write(luz.mat_espacio_luz.tobytes())
+                    self.programa[f'u_luces[{i}].shadow_map'].value = slot
                 elif getattr(luz,"tipo_luz")==3:
 
                     if f"u_luces[{i}].tipo" in self.programa:
@@ -635,6 +639,7 @@ class Viewport(QWindow):
                     nueva_luz.direccion = np.array(l_data["direccion"],dtype='f4')
                     nueva_luz.corte_interno = l_data["corte_interno"]
                     nueva_luz.corte_externo = l_data["corte_externo"]
+                    nueva_luz.crear_mat_luz()
                 elif l_data["tipo_luz"] == 3:
                     nueva_luz = LuzDireccional(l_data["nombre"])
                     nueva_luz.posicion = l_data["posicion"]

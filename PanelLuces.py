@@ -125,6 +125,7 @@ class PanelLucesBase(QWidget):
         objeto_activo.posicion = (trans_x, trans_y, trans_z)
 
 
+
     def actualizar_interfaz (self):
 
         objeto_activo = self.ventana_3d.objeto_activo
@@ -211,6 +212,7 @@ class PanelLucesBase(QWidget):
 
                     self.ventana_3d.luces_escena[indice_selecionado] = nueva_luz_foco
                     self.ventana_3d.objeto_activo = nueva_luz_foco
+                    nueva_luz_foco.crear_mat_luz()
             elif tipo_texto == "puntual":
                 if luz_antigua.tipo_luz != 1:
 

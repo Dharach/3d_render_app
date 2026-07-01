@@ -57,15 +57,20 @@ vec2 poissonDisk[16] = vec2[](
     vec2(0.19984126, 0.78641367), vec2(0.14383161, -0.14100790)
 );
 
-float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_space_matrix,sampler2D u_shadow_map) {
+float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_space_matrix,sampler2D u_shadow_map, bool es_perspectiva) {
 
     vec3 pos_desplazada = pos_mundo + normal * 0.005;
     vec4 pos_espacio_luz = u_light_space_matrix * vec4(pos_desplazada, 1.0);
 
+    if (pos_espacio_luz.w <=0.0) return 0.0;
     vec3 coord_proyectadas = pos_espacio_luz.xyz / pos_espacio_luz.w;
     coord_proyectadas = coord_proyectadas * 0.5 + 0.5;
 
-    if(coord_proyectadas.z > 1.0) return 0.0;
+    if (coord_proyectadas.x < 0.0 || coord_proyectadas.x > 1.0 ||
+        coord_proyectadas.y < 0.0 || coord_proyectadas.y > 1.0 ||
+        coord_proyectadas.z > 1.0) {
+        return 0.0;
+    }
 
 
     float prof_mas_cercana = texture(u_shadow_map, coord_proyectadas.xy).r;
@@ -75,7 +80,24 @@ float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_spac
 
     float sombra = 0.0;
 
-    float radio_suavizado =( 0.001 * (1.0 + (coord_proyectadas.z - prof_mas_cercana) * 0.05));
+    float distancia_objeto_suelo = 0.0;
+
+    if (es_perspectiva){
+        float cerca = 3.0;
+        float lejos = 100.0;
+        float prof_actual_lineal = (cerca * lejos) / (lejos - prof_actual * (lejos- cerca));
+        float prof_cercana_lineal = (cerca * lejos) / (lejos - prof_mas_cercana * (lejos - cerca));
+
+        distancia_objeto_suelo = max (prof_actual_lineal - prof_cercana_lineal,0.0);
+
+    }
+    else {
+
+        distancia_objeto_suelo = max(prof_actual - prof_mas_cercana,0.0);
+    }
+
+
+    float radio_suavizado =( 0.001 * (1.0 +distancia_objeto_suelo * 0.2));
     float rotacion = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
     float s = sin(rotacion);
     float c = cos(rotacion);
@@ -83,16 +105,11 @@ float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_spac
     for(int x = 0; x < 16; x++) {
 
         float pcfDepth = texture(u_shadow_map, coord_proyectadas.xy + rot* poissonDisk[x]*radio_suavizado).r;
-        sombra += smoothstep(pcfDepth - 0.005, pcfDepth + 0.005, prof_actual - bias);
+        sombra += (prof_actual - bias > pcfDepth) ? 1.0 : 0.0;
 
     }
 
     return  sombra / 16.0;
-    //Flitro bilateral
-
-
-
-
 
 }
 
@@ -232,6 +249,7 @@ void main(){
             float intensidad_cono = clamp((theta - u_luces[i].corte_externo)/epsilon,0.0,1.0);
 
             atenuacion *= intensidad_cono;
+            factor_sombra = CalcularSombra(v_pos_mundo,normal_final,direccion_luz,u_luces[i].light_space_matrix,u_luces[i].shadow_map,true);
 
         }
         else if (u_luces[i].tipo ==1) {
@@ -242,7 +260,7 @@ void main(){
         else if (u_luces[i].tipo ==3){
             direccion_luz = normalize((-u_luces[i].direccion));
             atenuacion = 1.0;
-            factor_sombra = CalcularSombra(v_pos_mundo,normal_final,direccion_luz,u_luces[i].light_space_matrix,u_luces[i].shadow_map);
+            factor_sombra = CalcularSombra(v_pos_mundo,normal_final,direccion_luz,u_luces[i].light_space_matrix,u_luces[i].shadow_map,false);
         }
 
         vec3 H = normalize(direccion_luz + dir_vista);
