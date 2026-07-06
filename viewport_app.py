@@ -84,7 +84,7 @@ class Viewport(QWindow):
     def init_graphics(self):
 
         self.contexto_gl.makeCurrent(self)
-        self.ctx = moderngl.create_context()
+        self.ctx = moderngl.create_context(require=330)
 
         self.ctx.enable(moderngl.DEPTH_TEST)
 
