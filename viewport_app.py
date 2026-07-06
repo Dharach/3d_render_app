@@ -101,12 +101,7 @@ class Viewport(QWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.render_frame)
         self.timer.start(16)
-        '''
-        if os.path.exists("church_stairway_2k.hdr"):
-            self.cargar_entorno_hdr("church_stairway_2k.hdr")
-        else:
-            print("Aviso: Pon un archivo 'prueba.hdr' en la carpeta para activar el entorno.")
-        '''
+
     def render_frame(self):
         if not self.inicializado or not self.isExposed():return
         self.contexto_gl.makeCurrent(self)
