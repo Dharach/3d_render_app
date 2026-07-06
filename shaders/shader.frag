@@ -97,7 +97,7 @@ float CalcularSombra(vec3 pos_mundo, vec3 normal, vec3 dir_luz,mat4 u_light_spac
     }
 
 
-    float radio_suavizado =( 0.001 * (1.0 +distancia_objeto_suelo * 0.2));
+    float radio_suavizado =( 0.001 * (1.0 +distancia_objeto_suelo * 1.0));
     float rotacion = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
     float s = sin(rotacion);
     float c = cos(rotacion);
